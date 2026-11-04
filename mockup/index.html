@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Monitor — Linear-style mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <span class="mock-tag">Static mockup · Linear tokens · not the product</span>
+
+    <section class="screen is-active" data-screen="landing" id="landing">
+      <header class="top-nav">
+        <a class="brand" href="#/" data-nav="landing">
+          <span class="mark" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M2 9.5L6 2.5L10 9.5" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          Monitor
+        </a>
+        <nav class="nav-links">
+          <a href="#/signin">Product</a>
+          <a href="#/signin">Classes</a>
+          <a href="#/signin">Extension</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-secondary" href="#/signin">Sign in</a>
+          <a class="btn btn-primary" href="#/signin">Get started</a>
+        </div>
+      </header>
+
+      <main class="wrap hero">
+        <p class="eyebrow">For Cisco NetAcad classes</p>
+        <h1 class="display-xl">See who is actually studying.</h1>
+        <p class="subhead">
+          Active time, course match, and an integrity bar for skips and speed-up — only on the assigned NetAcad course.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#/signin">Open the dashboard</a>
+          <a class="btn btn-secondary" href="#/classes">View the mock roster</a>
+        </div>
+        <p class="hero-note">Professor website. Students use the Chrome extension.</p>
+
+        <div class="screenshot-card">
+          <div class="screenshot-chrome">
+            <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            monitor.app / ITN 101
+          </div>
+          <div class="product-frame">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Student</th>
+                  <th>Integrity</th>
+                  <th>Status</th>
+                  <th>Skips</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono muted">CM-01</td>
+                  <td>Maria Santos</td>
+                  <td>
+                    <div class="integrity solid" title="Watch 94 · 0 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 97%"></span></div>
+                      <span class="mono">97</span>
+                    </div>
+                  </td>
+                  <td><span class="status tracking">Tracking</span></td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td class="mono muted">CM-02</td>
+                  <td>Jordan Lee</td>
+                  <td>
+                    <div class="integrity watch" title="Watch 71 · 2 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 78%"></span></div>
+                      <span class="mono">78</span>
+                    </div>
+                  </td>
+                  <td><span class="status idle">Idle</span></td>
+                  <td>2</td>
+                </tr>
+                <tr>
+                  <td class="mono muted">CM-05</td>
+                  <td>Camila Ortiz</td>
+                  <td>
+                    <div class="integrity risk" title="Watch 59 · 5 skips · 1.75× · wrong course">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 35%"></span></div>
+                      <span class="mono flag">35</span>
+                    </div>
+                  </td>
+                  <td><span class="status warning">Skip flag</span></td>
+                  <td class="flag">5</td>
+                </tr>
+                <tr>
+                  <td class="mono muted">CM-08</td>
+                  <td>Luis Mercado</td>
+                  <td><span class="integrity none">—</span></td>
+                  <td><span class="status">Offline</span></td>
+                  <td>0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+
+      <section class="wrap features">
+        <article class="feature-card">
+          <div class="icon-chip">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4" />
+              <path d="M8 5v3.2L10.2 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <h3>Active time, not tab time</h3>
+          <p>Credit only when the tab is visible, the window is focused, the student is not idle, and the launch <span class="mono">id=</span> matches the class course.</p>
+        </article>
+        <article class="feature-card">
+          <div class="icon-chip">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+              <path d="M6 8l1.6 1.6L10.5 6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <h3>Course match, not the lesson</h3>
+          <p>Paste any NetAcad launch URL. We store the course id. Students can move between modules and still get credit.</p>
+        </article>
+        <article class="feature-card">
+          <div class="icon-chip">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M3 11V5l10 3-10 3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <h3>Integrity bar</h3>
+          <p>Watch completeness, skips, and speed-up fold into a 0–100 bar. At risk students surface first. The player is never blocked.</p>
+        </article>
+      </section>
+
+      <section class="wrap">
+        <div class="cta-banner">
+          <div>
+            <h2 class="headline">Build a class in a minute.</h2>
+            <p>Paste a launch URL, share the join code, load the unpacked extension.</p>
+          </div>
+          <a class="btn btn-primary" href="#/signin">Sign in as professor</a>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <div class="footer-grid">
+          <div>
+            <div class="brand">
+              <span class="mark" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M2 9.5L6 2.5L10 9.5" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              Monitor
+            </div>
+            <p>Independent Linear-style mockup. Not affiliated with Linear or Cisco.</p>
+          </div>
+          <div>
+            <h4>Product</h4>
+            <a href="#/classes">Classes</a>
+            <a href="#/roster">Roster</a>
+            <a href="#/student">Timeline</a>
+          </div>
+          <div>
+            <h4>Limits</h4>
+            <p>NetAcad only</p>
+            <p>Warn, don’t block</p>
+            <p>Shows last seen</p>
+          </div>
+          <div>
+            <h4>v1</h4>
+            <p>Chrome MV3</p>
+            <p>Professor website</p>
+            <p>Student extension</p>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <section class="screen" data-screen="signin" id="signin">
+      <div class="auth">
+        <form class="auth-card" id="signin-form">
+          <a class="brand" href="#/" data-nav="landing">
+            <span class="mark" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 9.5L6 2.5L10 9.5" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            Monitor
+          </a>
+          <h1>Sign in</h1>
+          <p class="lead">Professor accounts only. Students sign in from the extension.</p>
+          <div class="field-group">
+            <label for="email">Email</label>
+            <input class="field" id="email" type="email" value="reyes@college.edu" autocomplete="username" />
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Continue</button>
+          <div class="auth-split">or</div>
+          <button class="btn btn-secondary btn-block" type="button" data-goto="classes">Continue with Google</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="screen screen-app" data-screen="classes" id="classes">
+      <aside class="sidebar"></aside>
+      <div class="app-main">
+        <div class="app-top">
+          <div class="crumb"><strong>Classes</strong></div>
+          <span class="search-chip">Search <kbd>Ctrl</kbd><kbd>K</kbd></span>
+        </div>
+        <div class="app-body">
+          <div class="page-head">
+            <div>
+              <h1>Classes</h1>
+              <p>Paste any NetAcad launch URL. We store the course id, not the lesson view.</p>
+            </div>
+            <button class="btn btn-primary" type="button" data-open-modal>New class</button>
+          </div>
+          <div class="class-grid">
+            <a class="class-card" href="#/roster">
+              <header>
+                <h2 class="card-title">ITN 101 — Introduction to Networks</h2>
+                <span class="badge live"><span class="dot"></span> 3 live</span>
+              </header>
+              <p class="muted" style="font-size: 14px">Cisco NetAcad · Fall 2026</p>
+              <div class="meta-row">
+                <span>Join <span class="mono">K7M-4QXP</span></span>
+                <span>8 students</span>
+                <span>Integrity 82</span>
+                <span class="mono">id=abb5810f…cadd</span>
+              </div>
+            </a>
+            <a class="class-card" href="#/roster">
+              <header>
+                <h2 class="card-title">Switching, Routing, and Wireless</h2>
+                <span class="badge"><span class="dot"></span> Idle</span>
+              </header>
+              <p class="muted" style="font-size: 14px">Cisco NetAcad · Spring 2026</p>
+              <div class="meta-row">
+                <span>Join <span class="mono">P2N-91KL</span></span>
+                <span>22 students</span>
+                <span>Last activity 6d ago</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen screen-app" data-screen="roster" id="roster">
+      <aside class="sidebar"></aside>
+      <div class="app-main">
+        <div class="app-top">
+          <div class="crumb">
+            <a href="#/classes">Classes</a>
+            <span class="tertiary">/</span>
+            <strong>ITN 101</strong>
+          </div>
+          <span class="search-chip">Filter roster <kbd>/</kbd></span>
+        </div>
+        <div class="app-body">
+          <div class="page-head">
+            <div>
+              <h1>ITN 101 — Introduction to Networks</h1>
+              <p>Join code <span class="mono">K7M-4QXP</span> · course <span class="mono">id=abb5810f-a745-4fbd-a1c1-414f3335cadd</span></p>
+            </div>
+            <a class="btn btn-secondary" href="#/student">Open flagged student</a>
+          </div>
+          <div class="stats">
+            <div class="stat"><span>Live now</span><strong>3</strong></div>
+            <div class="stat"><span>Class integrity</span><strong>82</strong></div>
+            <div class="stat"><span>At risk</span><strong>1</strong></div>
+            <div class="stat"><span>Skip flags today</span><strong>7</strong></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Student</th>
+                  <th>Integrity</th>
+                  <th>Status</th>
+                  <th>Module</th>
+                  <th>Today</th>
+                  <th>Total</th>
+                  <th>Skips</th>
+                  <th>Speed</th>
+                  <th>Watch</th>
+                  <th>Last seen</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-01</td>
+                  <td>
+                    <div class="person"><span class="avatar">MS</span> Maria Santos</div>
+                  </td>
+                  <td>
+                    <div class="integrity solid" title="Watch 94 · 0 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 97%"></span></div>
+                      <span class="mono">97</span>
+                    </div>
+                  </td>
+                  <td><span class="status tracking">Tracking</span></td>
+                  <td>1.3</td>
+                  <td>2h 14m</td>
+                  <td>18h 22m</td>
+                  <td>0</td>
+                  <td>1.0×</td>
+                  <td>94%</td>
+                  <td>now</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-03</td>
+                  <td>
+                    <div class="person"><span class="avatar">AR</span> Aisha Rahman</div>
+                  </td>
+                  <td>
+                    <div class="integrity solid" title="Watch 88 · 0 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 94%"></span></div>
+                      <span class="mono">94</span>
+                    </div>
+                  </td>
+                  <td><span class="status tracking">Tracking</span></td>
+                  <td>1.2</td>
+                  <td>1h 02m</td>
+                  <td>9h 40m</td>
+                  <td>0</td>
+                  <td>1.0×</td>
+                  <td>88%</td>
+                  <td>now</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-07</td>
+                  <td>
+                    <div class="person"><span class="avatar">SN</span> Sofia Nguyen</div>
+                  </td>
+                  <td>
+                    <div class="integrity solid" title="Watch 91 · 0 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 96%"></span></div>
+                      <span class="mono">96</span>
+                    </div>
+                  </td>
+                  <td><span class="status tracking">Tracking</span></td>
+                  <td>1.1</td>
+                  <td>38m</td>
+                  <td>5h 11m</td>
+                  <td>0</td>
+                  <td>1.0×</td>
+                  <td>91%</td>
+                  <td>now</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-02</td>
+                  <td>
+                    <div class="person"><span class="avatar">JL</span> Jordan Lee</div>
+                  </td>
+                  <td>
+                    <div class="integrity watch" title="Watch 71 · 2 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 78%"></span></div>
+                      <span class="mono">78</span>
+                    </div>
+                  </td>
+                  <td><span class="status idle">Idle</span></td>
+                  <td>1.4</td>
+                  <td>47m</td>
+                  <td>11h 08m</td>
+                  <td>2</td>
+                  <td>1.0×</td>
+                  <td>71%</td>
+                  <td>4m</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-06</td>
+                  <td>
+                    <div class="person"><span class="avatar">NP</span> Noah Patel</div>
+                  </td>
+                  <td><span class="integrity none" title="No video started yet">—</span></td>
+                  <td><span class="status warning">Wrong course</span></td>
+                  <td>—</td>
+                  <td>0m</td>
+                  <td>7h 05m</td>
+                  <td>0</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>now</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-05</td>
+                  <td>
+                    <div class="person"><span class="avatar">CO</span> Camila Ortiz</div>
+                  </td>
+                  <td>
+                    <div class="integrity risk" title="Watch 59 · 5 skips · 1.75× · wrong course −8">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 35%"></span></div>
+                      <span class="mono flag">35</span>
+                    </div>
+                  </td>
+                  <td><span class="status warning">Skip flag</span></td>
+                  <td>1.2</td>
+                  <td>22m</td>
+                  <td>4h 03m</td>
+                  <td class="flag">5</td>
+                  <td class="flag">1.75×</td>
+                  <td class="flag">31%</td>
+                  <td>1m</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-04</td>
+                  <td>
+                    <div class="person"><span class="avatar">KW</span> Kenji Watanabe</div>
+                  </td>
+                  <td>
+                    <div class="integrity solid" title="Watch 82 · 0 skips · 1.0×">
+                      <div class="integrity-bar" aria-hidden="true"><span style="width: 91%"></span></div>
+                      <span class="mono">91</span>
+                    </div>
+                  </td>
+                  <td><span class="status">Offline</span></td>
+                  <td>2.1</td>
+                  <td>0m</td>
+                  <td>6h 18m</td>
+                  <td>0</td>
+                  <td>1.0×</td>
+                  <td>82%</td>
+                  <td>2h</td>
+                </tr>
+                <tr data-goto="student">
+                  <td class="mono muted">CM-08</td>
+                  <td>
+                    <div class="person"><span class="avatar">LM</span> Luis Mercado</div>
+                  </td>
+                  <td><span class="integrity none" title="No video started yet">—</span></td>
+                  <td><span class="status">Offline</span></td>
+                  <td>—</td>
+                  <td>0m</td>
+                  <td>1h 12m</td>
+                  <td>0</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>3d</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen screen-app" data-screen="student" id="student">
+      <aside class="sidebar"></aside>
+      <div class="app-main">
+        <div class="app-top">
+          <div class="crumb">
+            <a href="#/classes">Classes</a>
+            <span class="tertiary">/</span>
+            <a href="#/roster">ITN 101</a>
+            <span class="tertiary">/</span>
+            <strong>Camila Ortiz</strong>
+          </div>
+          <span class="badge warn"><span class="dot"></span> Integrity 35 · at risk</span>
+        </div>
+        <div class="app-body">
+          <div class="page-head">
+            <div>
+              <h1>Camila Ortiz</h1>
+              <p><span class="status warning">Skip flag</span> · Module 1.2 · Extension last seen 1m ago</p>
+            </div>
+            <a class="btn btn-secondary" href="#/roster">Back to roster</a>
+          </div>
+          <section class="integrity-hero risk">
+            <header>
+              <div>
+                <span class="muted" style="font-size: 12px">Integrity</span>
+                <strong>35 · At risk</strong>
+              </div>
+              <span class="muted" style="font-size: 12px">Not a lockout. The NetAcad player still works.</span>
+            </header>
+            <div class="integrity-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35" aria-label="Integrity 35, at risk">
+              <span style="width: 35%"></span>
+            </div>
+            <div class="integrity-parts">
+              <div class="integrity-part">
+                <span>Watch completeness · 50%</span>
+                <strong>59</strong>
+              </div>
+              <div class="integrity-part">
+                <span>Skip cleanliness · 30%</span>
+                <strong>40 · 5 skips</strong>
+              </div>
+              <div class="integrity-part">
+                <span>Speed honesty · 20%</span>
+                <strong>10 · 1.75×</strong>
+              </div>
+            </div>
+            <p class="integrity-note">Then −8 for a wrong-course event. Idle and last seen do not change this score.</p>
+          </section>
+          <div class="stats">
+            <div class="stat"><span>Today</span><strong>22m</strong></div>
+            <div class="stat"><span>Total active</span><strong>4h 03m</strong></div>
+            <div class="stat"><span>Skips / speed</span><strong>5 · 1.75×</strong></div>
+            <div class="stat"><span>Lowest watch</span><strong>31%</strong></div>
+          </div>
+          <div class="split">
+            <div class="panel">
+              <h2>Session timeline</h2>
+              <p class="muted" style="font-size: 13px; margin-bottom: 8px">Events from the extension. Minutes are credited only on the assigned course.</p>
+              <div class="timeline">
+                <article class="event">
+                  <time class="mono">21:14</time>
+                  <div>
+                    <h3>Video skip logged</h3>
+                    <p>Seeked forward 48s of unwatched range on 1.2. In-page warning shown. Time still paused on unwatched span.</p>
+                  </div>
+                </article>
+                <article class="event">
+                  <time class="mono">21:11</time>
+                  <div>
+                    <h3>Playback rate 1.75×</h3>
+                    <p>Speed-up flag. Watch percent does not accrue above ~1×.</p>
+                  </div>
+                </article>
+                <article class="event">
+                  <time class="mono">20:58</time>
+                  <div>
+                    <h3>Tracking on assigned course</h3>
+                    <p class="mono">id=abb5810f…cadd · view=71ecf7cc…42ca</p>
+                  </div>
+                </article>
+                <article class="event">
+                  <time class="mono">20:51</time>
+                  <div>
+                    <h3>Wrong course</h3>
+                    <p>NetAcad tab open without matching launch id. Toast shown, time paused.</p>
+                  </div>
+                </article>
+                <article class="event">
+                  <time class="mono">20:40</time>
+                  <div>
+                    <h3>Window blur</h3>
+                    <p>Chrome unfocused. Active time paused until focus returned.</p>
+                  </div>
+                </article>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Videos</h2>
+              <p class="muted" style="font-size: 13px; margin-bottom: 8px">Merged played ranges while visible, not idle, at ~1×.</p>
+              <div class="video-row">
+                <div>
+                  <div>1.1 Welcome</div>
+                  <div class="tertiary">4m 12s · 1 skip</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <div class="bar"><span style="width: 86%"></span></div>
+                  <span class="mono">86%</span>
+                </div>
+              </div>
+              <div class="video-row">
+                <div>
+                  <div>1.2 Network components</div>
+                  <div class="tertiary">7m 40s · 4 skips · 1.75×</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <div class="bar warn"><span style="width: 31%"></span></div>
+                  <span class="mono flag">31%</span>
+                </div>
+              </div>
+              <div class="video-row">
+                <div>
+                  <div>1.3 Network representations</div>
+                  <div class="tertiary">Not started</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <div class="bar"><span style="width: 0%"></span></div>
+                  <span class="mono muted">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="overlay" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <form class="modal" id="create-class">
+        <h2 id="modal-title">New class</h2>
+        <p class="hint">Paste any lesson URL from the assigned NetAcad course. We extract <span class="mono">id=</span> and ignore <span class="mono">view=</span>.</p>
+        <div class="field-group">
+          <label for="class-name">Class name</label>
+          <input class="field" id="class-name" value="ITN 101 — Introduction to Networks" />
+        </div>
+        <div class="field-group">
+          <label for="class-url">NetAcad launch URL</label>
+          <input
+            class="field"
+            id="class-url"
+            spellcheck="false"
+            value="https://www.netacad.com/launch?id=abb5810f-a745-4fbd-a1c1-414f3335cadd&amp;tab=curriculum&amp;view=81e23b77-ff5a-574a-891e-56bcfdfc1498"
+          />
+          <div class="id-preview" id="id-preview">course id · abb5810f-a745-4fbd-a1c1-414f3335cadd</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-tertiary" type="button" data-close-modal>Cancel</button>
+          <button class="btn btn-primary" type="submit">Create class</button>
+        </div>
+      </form>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
