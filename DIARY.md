@@ -9,9 +9,9 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2, 3** passed.
-- Next: **Phase 4 — Schema + URL helper** (Drizzle tables + parse NetAcad launch `id=`).
-- The website at http://localhost:3000 is still a placeholder. Database and Clerk exist in the cloud; we have not written app code that uses them yet.
+- Phases **0, 1, 2, 3, 4** passed.
+- Next: **Phase 5 — Professor auth + class create/join** (Clerk on the website, create class from a pasted NetAcad URL).
+- The homepage is still a placeholder. Tables exist in Neon. Sign-in pages are not built yet.
 
 ---
 
@@ -155,6 +155,37 @@ Also present locally: the two Clerk URL vars, plus Neon’s extra Postgres alias
 
 ---
 
+### Phase 4 — Schema + URL helper
+
+**Idea.** Give Neon a real shape, and a pure function that turns a pasted NetAcad launch URL into a course `id=`. No login UI yet. Tables first, then the helper professors will use in Phase 5.
+
+**Why lazy `getDb()`.** `neon(process.env.DATABASE_URL)` throws if the URL is missing. Next.js evaluates imports at build time, so a top-level `neon()` can crash `next build`. `getDb()` creates the client on first use only.
+
+**Tables (PLAN.md names, in Neon after `drizzle-kit push`)**
+
+| Table | What it holds |
+| --- | --- |
+| `profiles` | Clerk user id, role (`professor` / `student`), name |
+| `classes` | Name, professor, join code, `netacad_course_id`, optional pasted URL |
+| `enrollments` | Student ↔ class |
+| `sessions` | Start/end, accumulated `active_seconds` |
+| `events` | Typed flags + small JSON metadata |
+| `video_progress` | Per student + video: ranges, watch %, skip count, max rate |
+
+Event type names live in `web/lib/event-types.ts` so the extension can stay in sync later.
+
+**URL helper** (`web/lib/netacad-url.ts`): host must be `www.netacad.com`; required query `id=`; `view=` and `tab=` are ignored for matching (view is returned but not used as the course).
+
+**Gate (passed)**
+
+- `npm test` in `web/`: 5/5 URL cases (valid launch URL, same id across two views, missing `id`, wrong host, invalid string)
+- `npx tsc --noEmit` clean
+- `npx drizzle-kit push` applied changes to `monitor-db`
+
+**What we did not do.** No Clerk SDK, no `/sign-in`, no class create form. That is Phase 5.
+
+---
+
 ### Also this session (not a workflow phase)
 
 Encio asked whether we already had a database, and why the page was only plain text. Answers: no database until Phase 3; plain text is the Phase 1 placeholder. Then we added this diary so future sessions and Encio have a readable history.
@@ -165,8 +196,7 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 | Phase | What it is | Why it waits |
 | --- | --- | --- |
-| **4** | Drizzle tables + NetAcad URL helper (`id=` from a pasted launch URL) | Keys exist. Do not start until Encio says so. |
-| **5** | Professor sign-up / sign-in, create class, join code | Need Clerk + schema. |
+| **5** | Professor sign-up / sign-in, create class, join code | Schema and URL helper exist. Do not start until Encio says so. |
 | **6** | Chrome extension skeleton: student sign-in, class code, consent, 10s heartbeat | Need a class to join and an ingest API. |
 | **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Need the extension heartbeat path. Must calibrate on a real player. |
 | **8** | Professor dashboard: roster, integrity bar, timeline | Need student events in the DB. |
@@ -182,4 +212,5 @@ Encio asked whether we already had a database, and why the page was only plain t
 - Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
+- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Push with `npm run db:push` from `web/`.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.
