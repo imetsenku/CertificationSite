@@ -9,9 +9,9 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2** passed.
-- Next: **Phase 3 — Provision Neon + Clerk** (create the database and login, then pull env keys).
-- The website at http://localhost:3000 is still a placeholder. That is expected.
+- Phases **0, 1, 2, 3** passed.
+- Next: **Phase 4 — Schema + URL helper** (Drizzle tables + parse NetAcad launch `id=`).
+- The website at http://localhost:3000 is still a placeholder. Database and Clerk exist in the cloud; we have not written app code that uses them yet.
 
 ---
 
@@ -129,6 +129,32 @@ The CLI also wrote `web/.env.local` with **`VERCEL_OIDC_TOKEN` only** (a Vercel 
 
 ---
 
+### Phase 3 — Provision Neon + Clerk
+
+**Idea.** Create the real Postgres database and the real login service **on the Vercel project**, then pull their env key **names** into `web/.env.local`. We do this *before* writing Drizzle or Clerk code so `next build` and later phases talk to real credentials, not placeholders.
+
+**Why Marketplace, not a random Neon/Clerk signup.** `vercel integration add` attaches the resource to `certification-site` and injects env vars for production, preview, and development. Billing stays on Vercel (hobby/free).
+
+**What we did**
+
+- Neon: `monitor-db`, billing plan **Free** (`free_v3`), region `iad1` (same as the Vercel sandbox). **Neon Auth off** (`auth=false`) — professors/students will sign in with Clerk, not Neon’s built-in auth.
+- Clerk: `monitor-clerk`, billing plan **Hobby** (`hobby_2025_08`, $0/mo). No paid add-ons (MFA pack, B2B orgs, impersonation).
+- Both needed Encio to accept Marketplace terms in the browser (Neon first, then Clerk). The CLI cannot accept legal terms.
+- Added public Clerk route env vars: `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` and `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up` (production, preview, development).
+- From `web/`: `vercel env pull .env.local --yes`. File is gitignored.
+
+**Gate (passed)** — key **names** only, never print values:
+
+- `DATABASE_URL`
+- `CLERK_SECRET_KEY`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+
+Also present locally: the two Clerk URL vars, plus Neon’s extra Postgres aliases (`POSTGRES_URL`, `PGHOST`, …) and `VERCEL_OIDC_TOKEN`.
+
+**What we did not do.** No `@clerk/nextjs`, no Drizzle, no `getDb()`, no sign-in pages. Those are Phases 4–5. The homepage is still the Phase 1 placeholder. Env files stay off git.
+
+---
+
 ### Also this session (not a workflow phase)
 
 Encio asked whether we already had a database, and why the page was only plain text. Answers: no database until Phase 3; plain text is the Phase 1 placeholder. Then we added this diary so future sessions and Encio have a readable history.
@@ -139,8 +165,7 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 | Phase | What it is | Why it waits |
 | --- | --- | --- |
-| **3** | Add Neon + Clerk on the Vercel project, `vercel env pull`, confirm `DATABASE_URL` + Clerk keys exist | Need a linked project (done). Do not write DB/auth code until keys are present. |
-| **4** | Drizzle tables + NetAcad URL helper (`id=` from a pasted launch URL) | Need `DATABASE_URL`. |
+| **4** | Drizzle tables + NetAcad URL helper (`id=` from a pasted launch URL) | Keys exist. Do not start until Encio says so. |
 | **5** | Professor sign-up / sign-in, create class, join code | Need Clerk + schema. |
 | **6** | Chrome extension skeleton: student sign-in, class code, consent, 10s heartbeat | Need a class to join and an ingest API. |
 | **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Need the extension heartbeat path. Must calibrate on a real player. |
@@ -155,5 +180,6 @@ Encio asked whether we already had a database, and why the page was only plain t
 - Vercel user/team: `enciojustincarln-3396` (hobby).
 - Website code lives in `web/`. Extension will live in `extension/` (does not exist yet).
 - Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
-- `web/.env.local` is local-only. After Phase 3 it should also contain `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (plus Clerk sign-in/up URLs). Check **names only**; never print values.
+- Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
+- `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.
