@@ -1,0 +1,11 @@
+.DS_Store
+
+extension/node_modules/
+extension/.env
+extension/*.pem
+extension/.keys/
+extension/build/*.js
+extension/build/*.js.map
+extension/build/*.css
+extension/build/*.html
+extension/build/manifest.json

@@ -9,8 +9,8 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2, 3, 4, 5** passed.
-- Next: **Phase 6 — Extension skeleton** (student Chrome extension: sign-in, class code, consent, heartbeat).
+- Phases **0, 1, 2, 3, 4, 5, 6** passed.
+- Next: **Phase 7 — Video hooks** (skip, speed, watch %, in-page warning on a live NetAcad lesson).
 
 ---
 
@@ -21,13 +21,13 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 Two pieces, on purpose:
 
 1. **Professor website** (`web/`) — sign in, create a class, see the roster, live status, integrity bar, timeline.
-2. **Student Chrome extension** (`extension/`, not built yet) — runs while the student is on NetAcad. Sends heartbeats and video events (skip, speed, watch %).
+2. **Student Chrome extension** (`extension/`) — runs while the student is on NetAcad. Sends heartbeats (Phase 6) and later video events (skip, speed, watch %).
 
 Students do **not** get a website in v1. The professor does not log into NetAcad through us. The extension never copies course files, never takes screenshots, never reads passwords.
 
 **Why two apps?** The professor needs a dashboard on Vercel. The student needs something that can see the NetAcad tab (focus, idle, the video player). A website cannot do that; a Chrome extension can.
 
-**How time credit will work (not coded yet):** count minutes only if **all** of these are true: on NetAcad, launch URL `id=` matches the class course, tab visible, window focused, not idle. We match the **course** (`id=`), not the lesson (`view=`). Students can move from module 1.1 to 1.2 and still get credit.
+**How time credit works:** count minutes only if **all** of these are true: on NetAcad, launch URL `id=` matches the class course, tab visible, window focused, not idle. We match the **course** (`id=`), not the lesson (`view=`). Students can move from module 1.1 to 1.2 and still get credit. The server decides; the extension only reports URL + focus/idle.
 
 **Honest limit:** a student can use another browser, a phone, or uninstall. We will show **extension last seen**. We warn and log; we do not block the NetAcad player.
 
@@ -208,6 +208,46 @@ Encio can also create his own professor account at `/sign-up`. The test class st
 
 ---
 
+### Phase 6 — Extension skeleton
+
+**Idea.** Students do not get a website. They load a Chrome extension, sign in (same Clerk project, role = student), join with the class code, and a background worker sends a heartbeat about every 10 seconds. Time is credited only when they are on the assigned NetAcad course, the tab is visible, the window is focused, and they are not idle.
+
+**What we built**
+
+- Shared credit rule: `web/lib/heartbeat.ts` (extension imports the same file)
+- Ingest API: `POST /api/join`, `GET /api/enrollment`, `POST /api/events`
+- `ensureStudent()` — extension signup creates a student profile; a professor account is rejected
+- Chrome MV3 in `extension/`: popup (Clerk sign-in, consent, join code, status), service worker (idle ~60s, window focus, badge), content script on `www.netacad.com` (10s tick + warning toast)
+- Heartbeats update `sessions.active_seconds`. Pause flags (`wrong_course`, `off_site`, idle, hidden, blur) go to `events`, not minutes. Interval is capped at 15s so a bad client cannot dump hours
+- Stable unpacked ID pinned with a manifest public key (`extension/crx-id.txt`) and registered as a Clerk `allowed_origins` value
+
+**Gate (passed)**
+
+- `npm test` in `web/`: URL parse + heartbeat credit cases (matching + focused credits; unfocused / idle / hidden / wrong `id=` / off-site do not)
+- Ingest against localhost + Neon: student joined **A4T-294G**; matching focused heartbeat wrote `active_seconds=10`; unfocused, wrong-course, and off-site did not add seconds
+- Unpacked extension loaded in Chrome with ID `jjdkeghdadhdjjkgheajdlpnpcpbdjgg`
+
+**How Encio loads it**
+
+1. In Clerk Dashboard, open **Native applications** and enable **Native API** if the popup cannot sign in (`native_api_disabled`).
+2. `cd extension` → `npm install` → `npm run build`
+3. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → select `extension/build` (not `extension/`)
+4. Sign up in the popup with a **student** email (do not use the professor account). Check consent, join **A4T-294G**.
+5. Open the assigned NetAcad launch URL (`id=abb5810f-a745-4fbd-a1c1-414f3335cadd`). Badge **ON** (green) only while that tab is visible, the window is focused, and you are not idle.
+
+**Verified again (Encio asked us to test, not him)**
+
+- Homepage `/` 200; `/classes` 307 when signed out; `/api/events` 401 without a token
+- Neon has the student enrolled, `active_seconds >= 20`, and `window_blur` / `wrong_course` / `off_site` rows
+- Popup Clerk text is readable (`rgb(247, 248, 248)` title, `rgb(138, 143, 152)` placeholder)
+- Signed in as `phase6.student@example.com`, joined **A4T-294G**, popup showed class name + course id
+- Opening `www.netacad.com` produced `POST /api/events` 200 from the extension (homepage has no matching `id=`, so time stays paused — that is correct)
+- Fixes found while testing: join now sends the popup session token (background Clerk could not see the popup session); leaving NetAcad is detected from tab changes, not `pagehide` (that was firing on every lesson change)
+
+**What we did not do.** No video skip/speed/watch % yet. No professor roster. Those are Phases 7 and 8.
+
+---
+
 ### Also this session (not a workflow phase)
 
 Encio asked whether we already had a database, and why the page was only plain text. Answers: no database until Phase 3; plain text is the Phase 1 placeholder. Then we added this diary so future sessions and Encio have a readable history.
@@ -218,9 +258,8 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 | Phase | What it is | Why it waits |
 | --- | --- | --- |
-| **6** | Chrome extension skeleton: student sign-in, class code, consent, 10s heartbeat | Need a class to join (we have one) and an ingest API. Do not start until Encio says so. |
-| **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Need the extension heartbeat path. Must calibrate on a real player. |
-| **8** | Professor dashboard: roster, integrity bar, timeline | Need student events in the DB. |
+| **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Need a live NetAcad player. Do not start until Encio says so. |
+| **8** | Professor dashboard: roster, integrity bar, timeline | Need student video events in the DB. |
 | **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. |
 
 ---
@@ -229,9 +268,10 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 - Product name in the UI: **Monitor**. Repo/folder: **CertificationSite**. Vercel project: **certification-site**. GitHub: **imetsenku/CertificationSite** (private).
 - Vercel user/team: `enciojustincarln-3396` (hobby).
-- Website code lives in `web/`. Extension will live in `extension/` (does not exist yet).
+- Website code lives in `web/`. Extension lives in `extension/` (source in `src/`, load unpacked from `build/` after `npm run build`). Unpacked ID: `jjdkeghdadhdjjkgheajdlpnpcpbdjgg`.
 - Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
-- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Push with `npm run db:push` from `web/`.
+- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Push with `npm run db:push` from `web/`.
+- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Phase 5 class join code **A4T-294G**. Test student email `phase6.student@example.com` (already enrolled via the gate).
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.

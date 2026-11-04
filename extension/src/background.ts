@@ -1,0 +1,247 @@
+import { WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
+import { joinClass, postHeartbeat, rememberBearer } from "./api";
+import { setBadge } from "./badge";
+import { getState, patchState } from "./storage";
+import type { ExtensionMessage } from "./types";
+
+const IDLE_SECONDS = 60;
+const HEARTBEAT_SECONDS = 10;
+
+let lastTickAt = 0;
+let lastWarning: "wrong_course" | "off_site" | null = null;
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.idle.setDetectionInterval(IDLE_SECONDS);
+  void setBadge("needs_setup");
+});
+
+chrome.idle.setDetectionInterval(IDLE_SECONDS);
+
+chrome.runtime.onMessage.addListener(
+  (message: ExtensionMessage, sender, sendResponse) => {
+    if (message.type === "GET_STATE") {
+      getState()
+        .then(sendResponse)
+        .catch((error: unknown) => {
+          sendResponse({
+            error: error instanceof Error ? error.message : "Could not read state.",
+          });
+        });
+      return true;
+    }
+
+    if (message.type === "JOIN") {
+      void rememberBearer(message.token);
+      joinClass(message.joinCode, message.token)
+        .then(async (enrollment) => {
+          const state = await patchState({
+            enrollment,
+            consented: true,
+            status: "paused",
+            lastMessage: `Joined ${enrollment.className}`,
+          });
+          await setBadge("paused");
+          sendResponse({ ok: true, state });
+        })
+        .catch((error: unknown) => {
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : "Could not join.",
+          });
+        });
+      return true;
+    }
+
+    if (message.type === "SIGN_OUT") {
+      void chrome.storage.local.remove("monitorBearer");
+      patchState({
+        consented: false,
+        enrollment: null,
+        status: "signed_out",
+        pauseReason: null,
+        lastMessage: "",
+      })
+        .then(async () => {
+          await setBadge("signed_out");
+          sendResponse({ ok: true });
+        })
+        .catch((error: unknown) => {
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : "Could not sign out.",
+          });
+        });
+      return true;
+    }
+
+    if (message.type === "NETACAD_TICK") {
+      void handleTick({
+        url: message.url,
+        tabVisible: message.tabVisible,
+        windowId: sender.tab?.windowId,
+        tabId: sender.tab?.id,
+      }).then(sendResponse);
+      return true;
+    }
+
+    return false;
+  },
+);
+
+chrome.idle.onStateChanged.addListener(() => {
+  void refreshFromActiveTab();
+});
+
+chrome.windows.onFocusChanged.addListener(() => {
+  void refreshFromActiveTab();
+});
+
+chrome.tabs.onRemoved.addListener(() => {
+  void handleOffSiteIfNoNetacad();
+});
+chrome.tabs.onUpdated.addListener(() => {
+  void handleOffSiteIfNoNetacad();
+});
+
+chrome.alarms.create("watchdog", { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== "watchdog") return;
+  if (Date.now() - lastTickAt < 25_000) return;
+  void handleOffSiteIfNoNetacad();
+});
+
+async function handleTick(input: {
+  url: string;
+  tabVisible: boolean;
+  windowId?: number;
+  tabId?: number;
+}) {
+  lastTickAt = Date.now();
+  const state = await getState();
+  if (!state.consented || !state.enrollment) {
+    await setBadge("needs_setup");
+    return { skipped: true };
+  }
+
+  const idleState = await chrome.idle.queryState(IDLE_SECONDS);
+  const idle = idleState !== "active";
+  let windowFocused = false;
+  if (typeof input.windowId === "number") {
+    try {
+      const win = await chrome.windows.get(input.windowId);
+      windowFocused = Boolean(win.focused);
+    } catch {
+      windowFocused = false;
+    }
+  }
+
+  try {
+    const result = await postHeartbeat({
+      classId: state.enrollment.classId,
+      url: input.url,
+      tabVisible: input.tabVisible,
+      windowFocused,
+      idle,
+      intervalSeconds: HEARTBEAT_SECONDS,
+    });
+
+    await patchState({
+      status: result.status,
+      pauseReason: result.pauseReason,
+      lastMessage: statusMessage(result.status, result.pauseReason),
+    });
+    await setBadge(result.status);
+    await maybeToast(input.tabId, result.status, result.pauseReason);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Heartbeat failed.";
+    await patchState({ lastMessage: message, status: "paused" });
+    await setBadge("paused");
+    return { error: message };
+  }
+}
+
+async function handleOffSiteIfNoNetacad() {
+  const tabs = await chrome.tabs.query({ url: "https://www.netacad.com/*" });
+  if (tabs.length > 0) return;
+  await postOffSite();
+}
+
+async function postOffSite() {
+  const state = await getState();
+  if (!state.enrollment || !state.consented) return;
+  if (state.pauseReason === "off_site") return;
+
+  try {
+    const result = await postHeartbeat({
+      classId: state.enrollment.classId,
+      url: "https://example.com/",
+      tabVisible: true,
+      windowFocused: true,
+      idle: false,
+      intervalSeconds: HEARTBEAT_SECONDS,
+    });
+    await patchState({
+      status: result.status,
+      pauseReason: result.pauseReason,
+      lastMessage: WARNING_TOAST.off_site,
+    });
+  } catch {
+    await patchState({
+      status: "warning",
+      pauseReason: "off_site",
+      lastMessage: WARNING_TOAST.off_site,
+    });
+  }
+  await setBadge("warning");
+}
+
+async function refreshFromActiveTab() {
+  const tabs = await chrome.tabs.query({
+    active: true,
+    url: "https://www.netacad.com/*",
+  });
+  const tab = tabs[0];
+  if (!tab?.id || !tab.url) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "REQUEST_TICK" });
+  } catch {
+    // Content script not injected yet.
+  }
+}
+
+async function maybeToast(
+  tabId: number | undefined,
+  status: HeartbeatStatus,
+  pauseReason: "wrong_course" | "off_site" | "idle" | "tab_hidden" | "window_blur" | null,
+) {
+  if (status !== "warning") {
+    lastWarning = null;
+    return;
+  }
+  if (pauseReason !== "wrong_course" && pauseReason !== "off_site") return;
+  if (lastWarning === pauseReason) return;
+  lastWarning = pauseReason;
+  if (typeof tabId !== "number") return;
+  try {
+    await chrome.tabs.sendMessage(tabId, {
+      type: "TOAST",
+      text: WARNING_TOAST[pauseReason],
+    });
+  } catch {
+    // Ignore missing content script.
+  }
+}
+
+function statusMessage(
+  status: HeartbeatStatus,
+  pauseReason: string | null,
+) {
+  if (status === "tracking") return "Tracking assigned NetAcad course.";
+  if (pauseReason === "wrong_course") return WARNING_TOAST.wrong_course;
+  if (pauseReason === "off_site") return WARNING_TOAST.off_site;
+  if (pauseReason === "idle") return "Paused — idle.";
+  if (pauseReason === "tab_hidden") return "Paused — tab not visible.";
+  if (pauseReason === "window_blur") return "Paused — window not focused.";
+  return "Time is paused.";
+}

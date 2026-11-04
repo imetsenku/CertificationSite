@@ -1,4 +1,4 @@
-/** Event flags stored in `events.type`. Keep in sync with the extension when it exists. */
+/** Event flags stored in `events.type`. The extension imports this file. */
 export const EVENT_TYPES = [
   "idle",
   "tab_hidden",

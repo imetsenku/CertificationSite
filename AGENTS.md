@@ -36,7 +36,7 @@ When you add a new `.md` file, add a row here. Keep this file short.
 
 ```
 web/          Next.js App Router — professor dashboard + ingest API (Vercel)
-extension/    Chrome MV3 — after Phase 6
+extension/    Chrome MV3 student extension (build, then Load unpacked `extension/build`)
 PLAN.md       Product source of truth
 WORKFLOW.md   Build order + test gates
 DIARY.md      What we did each phase, and why

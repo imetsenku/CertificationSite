@@ -1,0 +1,143 @@
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import esbuild from "esbuild";
+import { loadOrCreateCrxKey } from "./scripts/crx-key.mjs";
+
+const root = dirname(fileURLToPath(import.meta.url));
+const watch = process.argv.includes("--watch");
+
+function parseEnv(text) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const cut = line.replace(/^export\s+/, "");
+    const eq = cut.indexOf("=");
+    if (eq === -1) continue;
+    const key = cut.slice(0, eq);
+    let val = cut.slice(eq + 1);
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    out[key] = val;
+  }
+  return out;
+}
+
+function clerkFrontendHost(publishableKey) {
+  const encoded = publishableKey.replace(/^pk_(?:test|live)_/, "");
+  const decoded = Buffer.from(encoded, "base64").toString("utf8");
+  const host = decoded.split("$")[0]?.trim();
+  if (!host) {
+    throw new Error("Could not read Clerk frontend API host from publishable key.");
+  }
+  return host.startsWith("http") ? new URL(host).host : host;
+}
+
+const webEnv = parseEnv(readFileSync(join(root, "..", "web", ".env.local"), "utf8"));
+const publishableKey = webEnv.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+if (!publishableKey) {
+  throw new Error("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY missing from web/.env.local");
+}
+
+const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:3000";
+const clerkHost = clerkFrontendHost(publishableKey);
+const crx = loadOrCreateCrxKey();
+
+const define = {
+  "process.env.CLERK_PUBLISHABLE_KEY": JSON.stringify(publishableKey),
+  "process.env.CLERK_FRONTEND_HOST": JSON.stringify(clerkHost),
+  "process.env.API_BASE_URL": JSON.stringify(apiBaseUrl),
+};
+
+/** @type {import('esbuild').BuildOptions[]} */
+const builds = [
+  {
+    entryPoints: [join(root, "src/popup.ts")],
+    outfile: join(root, "build/popup.js"),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es2022",
+    sourcemap: true,
+    define,
+  },
+  {
+    entryPoints: [join(root, "src/background.ts")],
+    outfile: join(root, "build/background.js"),
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    sourcemap: true,
+    define,
+  },
+  {
+    entryPoints: [join(root, "src/content.ts")],
+    outfile: join(root, "build/content.js"),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es2022",
+    sourcemap: true,
+    define,
+  },
+];
+
+function writeStatic() {
+  mkdirSync(join(root, "build"), { recursive: true });
+  cpSync(join(root, "popup.html"), join(root, "build/popup.html"));
+  cpSync(join(root, "popup.css"), join(root, "build/popup.css"));
+
+  const manifest = {
+    manifest_version: 3,
+    name: "Monitor",
+    description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
+    version: "0.6.0",
+    key: crx.publicKey,
+    permissions: ["storage", "idle", "alarms", "cookies", "windows"],
+    host_permissions: [
+      "https://www.netacad.com/*",
+      "http://localhost:3000/*",
+      `https://${clerkHost}/*`,
+      "https://*.clerk.accounts.dev/*",
+    ],
+    action: {
+      default_title: "Monitor",
+      default_popup: "popup.html",
+    },
+    background: {
+      service_worker: "background.js",
+      type: "module",
+    },
+    content_scripts: [
+      {
+        matches: ["https://www.netacad.com/*"],
+        js: ["content.js"],
+        run_at: "document_idle",
+      },
+    ],
+  };
+
+  writeFileSync(join(root, "build/manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(
+    join(root, "..", "web", "lib", "extension-origin.ts"),
+    `/** Stable unpacked Chrome ID from extension/crx-id.txt. */\nexport const EXTENSION_ORIGIN = ${JSON.stringify(`chrome-extension://${crx.id}`)};\n`,
+  );
+}
+
+writeStatic();
+
+if (watch) {
+  const contexts = await Promise.all(builds.map((options) => esbuild.context(options)));
+  await Promise.all(contexts.map((ctx) => ctx.watch()));
+  console.log("Watching extension (load unpacked from extension/build)");
+} else {
+  await Promise.all(builds.map((options) => esbuild.build(options)));
+  console.log("Built extension/build");
+}
