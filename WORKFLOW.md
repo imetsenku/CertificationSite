@@ -2,7 +2,7 @@
 
 One phase at a time. **Do not start the next phase until the current Test gate passes.** If a gate fails, stop, fix that phase, re-test. Do not scaffold `web/` until Phase 0 passes. Do not write Clerk/Neon app code until Phase 3’s env keys are present.
 
-Current phase: **0 — Preflight**
+Current phase: **2 — Link Vercel** (Phase 1 gate passed)
 
 ## Rules
 

@@ -1,7 +1,8 @@
 export default function Home() {
   return (
     <main>
-      <div>Hello world!</div>
+      <h1>Monitor</h1>
+      <p>Professor dashboard</p>
     </main>
   );
 }
