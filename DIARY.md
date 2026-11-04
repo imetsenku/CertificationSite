@@ -9,9 +9,8 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2, 3, 4** passed.
-- Next: **Phase 5 — Professor auth + class create/join** (Clerk on the website, create class from a pasted NetAcad URL).
-- The homepage is still a placeholder. Tables exist in Neon. Sign-in pages are not built yet.
+- Phases **0, 1, 2, 3, 4, 5** passed.
+- Next: **Phase 6 — Extension skeleton** (student Chrome extension: sign-in, class code, consent, heartbeat).
 
 ---
 
@@ -186,6 +185,29 @@ Event type names live in `web/lib/event-types.ts` so the extension can stay in s
 
 ---
 
+### Phase 5 — Professor auth + class create/join
+
+**Idea.** Website signup is a **professor**. Students will use the extension later. After sign-in, the professor names a class, pastes a NetAcad launch URL, and sees a join code plus the stored course `id=`.
+
+**What we built**
+
+- `@clerk/nextjs` v7 + `@clerk/themes` dark, `ClerkProvider`, `web/proxy.ts` protects `/classes`
+- Pages: `/` landing, `/sign-in`, `/sign-up`, `/classes`
+- First visit to `/classes` inserts a `profiles` row with role `professor`
+- Create class uses `parseNetacadCourseId`, then saves `netacad_course_id` and a join code like `K7M-4QXP`
+- Clerk light-theme text on a dark card was unreadable; we forced light ink and placeholders
+
+**Gate (passed in browser)**
+
+- Signed in as a professor → `/classes`
+- Created **ITN 101 Introduction to Networks** with the PLAN launch URL
+- Card showed join code **A4T-294G** and course id **abb5810f-a745-4fbd-a1c1-414f3335cadd** (`view=` was not stored as the course)
+- Sign out → `/classes` redirected to `/sign-in`
+
+Encio can also create his own professor account at `/sign-up`. The test class stays in Neon.
+
+---
+
 ### Also this session (not a workflow phase)
 
 Encio asked whether we already had a database, and why the page was only plain text. Answers: no database until Phase 3; plain text is the Phase 1 placeholder. Then we added this diary so future sessions and Encio have a readable history.
@@ -196,8 +218,7 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 | Phase | What it is | Why it waits |
 | --- | --- | --- |
-| **5** | Professor sign-up / sign-in, create class, join code | Schema and URL helper exist. Do not start until Encio says so. |
-| **6** | Chrome extension skeleton: student sign-in, class code, consent, 10s heartbeat | Need a class to join and an ingest API. |
+| **6** | Chrome extension skeleton: student sign-in, class code, consent, 10s heartbeat | Need a class to join (we have one) and an ingest API. Do not start until Encio says so. |
 | **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Need the extension heartbeat path. Must calibrate on a real player. |
 | **8** | Professor dashboard: roster, integrity bar, timeline | Need student events in the DB. |
 | **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. |

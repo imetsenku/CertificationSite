@@ -2,7 +2,7 @@
 
 One phase at a time. **Do not start the next phase until the current Test gate passes.** If a gate fails, stop, fix that phase, re-test. Do not scaffold `web/` until Phase 0 passes. Do not write Clerk/Neon app code until Phase 3’s env keys are present.
 
-Current phase: **5 — Professor auth + class create/join** (Phase 4 gate passed)
+Current phase: **6 — Extension skeleton** (Phase 5 gate passed)
 
 ## Rules
 
