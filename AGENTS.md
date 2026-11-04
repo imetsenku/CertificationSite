@@ -6,11 +6,14 @@ Always-on index. Do **not** read other markdown unless the table says you need i
 
 **Building.** Follow [WORKFLOW.md](WORKFLOW.md). One phase at a time. Do not start the next phase until that phase’s **Test** gate passes. If a gate fails, stop and fix it.
 
+Read [DIARY.md](DIARY.md) at session start. After each phase (or other meaningful work), append what we did and why so Encio can learn from it later.
+
 ## Docs
 
 | File | What it is | Read when |
 | --- | --- | --- |
 | [AGENTS.md](AGENTS.md) | This index + hard constraints | Always (already loaded) |
+| [DIARY.md](DIARY.md) | What we already built and why (learning log) | Session start, recapping, or teaching Encio the project |
 | [WORKFLOW.md](WORKFLOW.md) | Gated build order and tests | Implementing, or deciding what to do next |
 | [PLAN.md](PLAN.md) | Product and architecture source of truth | Changing product behavior, implementing, or answering how a feature should work |
 | [DESIGN.md](DESIGN.md) | Linear-inspired visual language (tokens, type, components) | Writing or changing UI. Do not load for non-UI work |
@@ -36,6 +39,7 @@ web/          Next.js App Router — professor dashboard + ingest API (Vercel)
 extension/    Chrome MV3 — after Phase 6
 PLAN.md       Product source of truth
 WORKFLOW.md   Build order + test gates
+DIARY.md      What we did each phase, and why
 AGENTS.md     This file
 ```
 

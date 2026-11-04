@@ -1,0 +1,159 @@
+# Build diary
+
+A learning log for Encio and for later coding sessions. This is **not** the product spec — that is [PLAN.md](PLAN.md). This is **what we already did**, **why**, and **what to remember**.
+
+**How to use this file**
+
+- Encio: read a phase when you have time. Each one explains the idea, then what we actually did.
+- Later agents: read this at session start. After you finish a phase (or other meaningful work), **append** a dated section. Write so Encio can learn from it — why, not only which files changed. Do not dump PLAN.md. Do not paste secrets.
+
+**Where we are (as of 5 Nov 2026)**
+
+- Phases **0, 1, 2** passed.
+- Next: **Phase 3 — Provision Neon + Clerk** (create the database and login, then pull env keys).
+- The website at http://localhost:3000 is still a placeholder. That is expected.
+
+---
+
+## What this project is (read this first)
+
+**Certification Monitor** helps a professor see whether students are actually studying on **Cisco NetAcad** (`www.netacad.com`), instead of clicking through or skipping videos.
+
+Two pieces, on purpose:
+
+1. **Professor website** (`web/`) — sign in, create a class, see the roster, live status, integrity bar, timeline.
+2. **Student Chrome extension** (`extension/`, not built yet) — runs while the student is on NetAcad. Sends heartbeats and video events (skip, speed, watch %).
+
+Students do **not** get a website in v1. The professor does not log into NetAcad through us. The extension never copies course files, never takes screenshots, never reads passwords.
+
+**Why two apps?** The professor needs a dashboard on Vercel. The student needs something that can see the NetAcad tab (focus, idle, the video player). A website cannot do that; a Chrome extension can.
+
+**How time credit will work (not coded yet):** count minutes only if **all** of these are true: on NetAcad, launch URL `id=` matches the class course, tab visible, window focused, not idle. We match the **course** (`id=`), not the lesson (`view=`). Students can move from module 1.1 to 1.2 and still get credit.
+
+**Honest limit:** a student can use another browser, a phone, or uninstall. We will show **extension last seen**. We warn and log; we do not block the NetAcad player.
+
+**Planned stack (provision in Phase 3, use in Phase 4+):** Clerk (auth), Neon Postgres (database), Drizzle (schema), Vercel (host the website).
+
+**Visual direction:** Linear-style dark UI in [DESIGN.md](DESIGN.md) and the static [mockup/](mockup/). The mockup is **not** the product. Do not copy it into `web/` until we are building real screens.
+
+---
+
+## 5 Nov 2026 — session
+
+Encio asked to read the repo, then start the gated build in [WORKFLOW.md](WORKFLOW.md). One phase at a time; a **Test** gate must pass before the next phase. We also pushed the Phase 1 work to GitHub.
+
+GitHub (private): [https://github.com/imetsenku/CertificationSite](https://github.com/imetsenku/CertificationSite)
+
+---
+
+### Phase 0 — Preflight
+
+**Idea.** Before we generate a Next.js app or create cloud resources, confirm the laptop can run them: Node, npm, and a logged-in Vercel CLI. If we skipped this, later phases would fail in confusing ways (no deploy, no Marketplace Neon/Clerk).
+
+**What we checked**
+
+| Tool | Result |
+| --- | --- |
+| Node | `v24.19.0` (need 20.9+) |
+| npm | `11.17.0` |
+| Vercel CLI | Installed globally (`npm i -g vercel`) → `65.11.0` |
+
+`vercel whoami` first failed (**Logged out**). The workflow says: stop and ask Encio to log in. Encio ran `vercel login` in the terminal, completed the browser OAuth device flow, and whoami then returned `enciojustincarln-3396`.
+
+**Why Encio had to log in, not the agent.** Vercel login opens a browser and ties the CLI to Encio’s account (`encio.justincarln@gmail.com`, hobby plan). An agent cannot complete that for him.
+
+**Gate:** Node + npm + `vercel whoami` all succeeded. Phase 0 passed.
+
+---
+
+### Phase 1 — Scaffold Next.js in `web/`
+
+**Idea.** The professor site will be a Next.js **App Router** app. We put it in `web/` instead of the repo root because this repo will later also hold `extension/`. Vercel should treat **`web/` as the project root**, not the whole CertificationSite folder.
+
+We did **not** add Clerk, Drizzle, or a database client. [AGENTS.md](AGENTS.md) says provision Clerk and Neon **before** writing app code that depends on them. Those keys do not exist until Phase 3.
+
+**What we created**
+
+- `npx create-next-app@latest web` with TypeScript, App Router, Tailwind v4, ESLint, npm, no `src/` folder, empty template (no default marketing splash).
+- Next.js **16.4.5**, React **19.3.0**.
+- Placeholder page so `/` is not “Hello world”:
+  - Title / heading: **Monitor**
+  - Line of text: **Professor dashboard**
+  - Colors from DESIGN.md: background `#010102`, text `#f7f8f8`
+- `web/AGENTS.md` — Next.js 16 wrote this itself during `next dev`. Root AGENTS.md indexes it.
+
+**Why the page is only plain text.** Phase 1’s job is “does Next.js run?” Real screens (sign-in, classes, roster) are Phases 5 and 8. If the homepage already looked like the mockup, it would be fake UI with no data.
+
+**Gate (passed)**
+
+- `npm run dev` in `web/` → http://localhost:3000/ returns **HTTP 200**
+- `npx tsc --noEmit` clean
+- Browser: heading Monitor, text Professor dashboard
+
+**Git**
+
+- Commit `6cfb297` — *Complete Phase 1 Next.js scaffold and pass the web/ test gate.* (lockfile, placeholder, diary-era docs updates, workflow pointer)
+- An earlier commit on `main` had already added the raw `create-next-app` files under a short message; `6cfb297` finished Phase 1 and recorded the gate.
+- Created private GitHub repo `imetsenku/CertificationSite` and pushed `main`.
+
+**What is still missing after Phase 1:** login, database, classes, extension, dashboard. Expected.
+
+---
+
+### Phase 2 — Link Vercel
+
+**Idea.** A **Vercel project** is the cloud bucket for this website: env vars, integrations (Neon, Clerk), and later deploys. `vercel link` from `web/` writes `web/.vercel/project.json` so CLI commands know *which* project we mean. We link **before** provisioning Neon/Clerk so those integrations attach to the right project.
+
+**What we found**
+
+- One team: `enciojustincarln-3396` (hobby). Encio’s personal Vercel team, not a company org.
+- **Zero** existing projects, so there was nothing to pick. We created a new one.
+
+**What we did**
+
+- Created project **`certification-site`**
+- From `web/`: `vercel link --yes --scope enciojustincarln-3396 --project certification-site`
+- Linked as `enciojustincarln-3396/certification-site`
+- Project id: `prj_p9nasf4GZkBxCvRquAThLDFK2Lwp`
+
+The CLI also wrote `web/.env.local` with **`VERCEL_OIDC_TOKEN` only** (a Vercel identity token for local CLI, not the database). `.env.local` and `.vercel/` are gitignored. Never commit them. Never print secret values.
+
+**Gate (passed)**
+
+- `web/.vercel/project.json` exists and names `certification-site`
+- `vercel project inspect --non-interactive` from `web/` matches that project
+
+**Deploy note for later (not done yet).** Local link treats `web/` as the project root (correct, because we ran link *inside* `web/`). The GitHub repo root is `CertificationSite/`. When we connect Git for auto-deploy, set Vercel **Root Directory** to `web`. If we forget, Vercel will look for `package.json` at the repo root and fail.
+
+**Still no database.** Linking ≠ provisioning. Neon and Clerk are Phase 3.
+
+---
+
+### Also this session (not a workflow phase)
+
+Encio asked whether we already had a database, and why the page was only plain text. Answers: no database until Phase 3; plain text is the Phase 1 placeholder. Then we added this diary so future sessions and Encio have a readable history.
+
+---
+
+## Roadmap remaining (do not start early)
+
+| Phase | What it is | Why it waits |
+| --- | --- | --- |
+| **3** | Add Neon + Clerk on the Vercel project, `vercel env pull`, confirm `DATABASE_URL` + Clerk keys exist | Need a linked project (done). Do not write DB/auth code until keys are present. |
+| **4** | Drizzle tables + NetAcad URL helper (`id=` from a pasted launch URL) | Need `DATABASE_URL`. |
+| **5** | Professor sign-up / sign-in, create class, join code | Need Clerk + schema. |
+| **6** | Chrome extension skeleton: student sign-in, class code, consent, 10s heartbeat | Need a class to join and an ingest API. |
+| **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Need the extension heartbeat path. Must calibrate on a real player. |
+| **8** | Professor dashboard: roster, integrity bar, timeline | Need student events in the DB. |
+| **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. |
+
+---
+
+## Facts later sessions should not lose
+
+- Product name in the UI: **Monitor**. Repo/folder: **CertificationSite**. Vercel project: **certification-site**. GitHub: **imetsenku/CertificationSite** (private).
+- Vercel user/team: `enciojustincarln-3396` (hobby).
+- Website code lives in `web/`. Extension will live in `extension/` (does not exist yet).
+- Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
+- `web/.env.local` is local-only. After Phase 3 it should also contain `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (plus Clerk sign-in/up URLs). Check **names only**; never print values.
+- Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.
