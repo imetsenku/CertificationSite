@@ -52,12 +52,17 @@ window.addEventListener("message", (event) => {
   const now = Date.now();
   const flush =
     signal.events.length > 0 ||
+    Boolean(signal.toast) ||
     data.event === "pause" ||
     data.event === "ended" ||
     data.event === "seeked" ||
     (data.event === "timeupdate" && now - lastProgressAt > 10_000);
   if (!flush) return;
   lastProgressAt = now;
+
+  if (signal.toast) {
+    showToast(signal.toast);
+  }
 
   void chrome.runtime.sendMessage({
     type: "VIDEO_SIGNAL",
@@ -68,21 +73,41 @@ window.addEventListener("message", (event) => {
   });
 });
 
+function toastHost(): { parent: Element; position: "fixed" | "absolute" } {
+  const full = document.fullscreenElement;
+  if (full instanceof HTMLElement && !(full instanceof HTMLMediaElement)) {
+    return { parent: full, position: "absolute" };
+  }
+  const player =
+    document.querySelector(".video-js") ||
+    document.querySelector("[data-player]") ||
+    document.querySelector("video")?.parentElement;
+  if (
+    player instanceof HTMLElement &&
+    player !== document.body &&
+    player !== document.documentElement
+  ) {
+    return { parent: player, position: "absolute" };
+  }
+  return { parent: document.documentElement, position: "fixed" };
+}
+
 function showToast(text: string) {
-  if (!isTopFrame()) return;
   const existing = document.getElementById("monitor-toast");
   existing?.remove();
 
+  const { parent, position } = toastHost();
   const el = document.createElement("div");
   el.id = "monitor-toast";
   el.setAttribute("role", "status");
   el.textContent = text;
   el.style.cssText = [
-    "position:fixed",
+    `position:${position}`,
     "z-index:2147483647",
-    "right:16px",
-    "bottom:16px",
-    "max-width:320px",
+    "left:50%",
+    "top:16px",
+    "transform:translateX(-50%)",
+    "max-width:min(320px, calc(100% - 24px))",
     "padding:12px 14px",
     "background:#0f1011",
     "color:#f7f8f8",
@@ -92,6 +117,6 @@ function showToast(text: string) {
     "box-shadow:0 8px 24px rgba(0,0,0,.4)",
     "pointer-events:none",
   ].join(";");
-  document.documentElement.appendChild(el);
-  window.setTimeout(() => el.remove(), 6000);
+  parent.appendChild(el);
+  window.setTimeout(() => el.remove(), 8000);
 }

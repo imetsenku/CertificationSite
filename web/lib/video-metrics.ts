@@ -53,14 +53,14 @@ export function rangeMostlyWatched(
   return covered / span >= 0.5;
 }
 
-/** Jump forward more than ~5s over a span the student had not already watched. */
+/** Jump forward 5s or more over a span the student had not already watched. */
 export function isForwardSkip(
   previousTime: number,
   nextTime: number,
   watched: WatchRange[],
 ) {
   const jump = nextTime - previousTime;
-  if (jump <= SKIP_SECONDS) return false;
+  if (jump < SKIP_SECONDS) return false;
   return !rangeMostlyWatched(watched, previousTime, nextTime);
 }
 

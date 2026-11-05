@@ -27,6 +27,11 @@ export type ToastMessage = {
   text: string;
 };
 
+export type ToastTopMessage = {
+  type: "TOAST_TOP";
+  text: string;
+};
+
 export type JoinMessage = {
   type: "JOIN";
   joinCode: string;
@@ -65,4 +70,5 @@ export type ExtensionMessage =
   | SessionMessage
   | GetStateMessage
   | SignOutMessage
+  | ToastTopMessage
   | VideoSignalMessage;

@@ -46,6 +46,10 @@ describe("isForwardSkip", () => {
     assert.equal(isForwardSkip(10, 14, []), false);
   });
 
+  it("flags an exact 5s jump, which NetAcad skip buttons often use", () => {
+    assert.equal(isForwardSkip(10, 15, []), true);
+  });
+
   it("does not flag seeking over a span already watched", () => {
     assert.equal(
       isForwardSkip(10, 40, [{ start: 8, end: 42 }]),
@@ -55,6 +59,10 @@ describe("isForwardSkip", () => {
 
   it("does not flag rewind", () => {
     assert.equal(isForwardSkip(40, 10, []), false);
+  });
+
+  it("flags skipping to the end of the video", () => {
+    assert.equal(isForwardSkip(12, 240, []), true);
   });
 });
 

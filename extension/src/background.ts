@@ -93,6 +93,11 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === "TOAST_TOP") {
+      void toastTopFrame(sender.tab?.id, message.text);
+      return false;
+    }
+
     if (message.type === "VIDEO_SIGNAL") {
       void handleVideoSignal({
         url: netacadUrlForIngest(sender.tab?.url, message.url),
@@ -245,14 +250,19 @@ async function maybeToast(
   if (pauseReason !== "wrong_course" && pauseReason !== "off_site") return;
   if (lastWarning === pauseReason) return;
   lastWarning = pauseReason;
-  if (typeof tabId !== "number") return;
+  await toastTopFrame(tabId, WARNING_TOAST[pauseReason]);
+}
+
+async function toastTopFrame(tabId: number | undefined, text: string) {
+  if (typeof tabId !== "number" || !text) return;
   try {
-    await chrome.tabs.sendMessage(tabId, {
-      type: "TOAST",
-      text: WARNING_TOAST[pauseReason],
-    });
+    await chrome.tabs.sendMessage(tabId, { type: "TOAST", text }, { frameId: 0 });
   } catch {
-    // Ignore missing content script.
+    try {
+      await chrome.tabs.sendMessage(tabId, { type: "TOAST", text });
+    } catch {
+      // Content script not injected yet.
+    }
   }
 }
 
@@ -279,8 +289,23 @@ async function handleVideoSignal(input: {
     }
   }
 
+  const flagged = input.videoEvents.some(
+    (event) => event.type === "video_skip" || event.type === "video_rate",
+  );
+  const text = input.videoEvents.some((event) => event.type === "video_skip")
+    ? VIDEO_TOAST.skip
+    : VIDEO_TOAST.rate;
+
+  if (flagged) {
+    await setBadge("warning");
+    await patchState({
+      status: "warning",
+      lastMessage: text,
+    });
+  }
+
   try {
-    const result = await postHeartbeat({
+    return await postHeartbeat({
       classId: state.enrollment.classId,
       url: input.url,
       tabVisible: input.tabVisible,
@@ -289,24 +314,6 @@ async function handleVideoSignal(input: {
       videoEvents: input.videoEvents,
       videoProgress: input.videoProgress,
     });
-    if (input.videoEvents.some((event) => event.type === "video_skip" || event.type === "video_rate")) {
-      const text = input.videoEvents.some((event) => event.type === "video_skip")
-        ? VIDEO_TOAST.skip
-        : VIDEO_TOAST.rate;
-      await setBadge("warning");
-      await patchState({
-        status: "warning",
-        lastMessage: text,
-      });
-      if (typeof input.tabId === "number") {
-        try {
-          await chrome.tabs.sendMessage(input.tabId, { type: "TOAST", text });
-        } catch {
-          // Content script not injected yet.
-        }
-      }
-    }
-    return result;
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Video ingest failed." };
   }

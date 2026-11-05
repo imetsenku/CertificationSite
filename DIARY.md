@@ -9,8 +9,8 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2, 3, 4, 5, 6** passed.
-- **Phase 7 — Video hooks:** unit tests + ingest API passed. The live NetAcad skip/speed gate is still open (reload Monitor **0.7.0**, sign in the popup, skip and speed on a lesson).
+- Phases **0, 1, 2, 3, 4, 5, 6, 7** passed.
+- Next: **Phase 8 — Professor dashboard** (roster, integrity bar, timeline).
 
 ---
 
@@ -248,27 +248,26 @@ Encio can also create his own professor account at `/sign-up`. The test class st
 
 ---
 
-### Phase 7 — Video hooks (in progress — live player still open)
+### Phase 7 — Video hooks
 
 **Idea.** Phase 6 only asked “is this student on the assigned course, focused, not idle?” Phase 7 asks **how they used the video**: skipped ahead, sped up, or actually watched. We still **warn and log**. We never pause, hide, or break the NetAcad player.
 
 **What we built**
 
 - Shared rules in `web/lib/video-metrics.ts` (extension imports the same file):
-  - Skip = jump forward more than ~5s over a span the student had not already watched
+  - Skip = jump forward 5s or more over a span the student had not already watched (including a jump to the end)
   - Speed-up = `playbackRate` above 1.05×
   - Watch % = merge played ranges only while the tab is visible, not idle, playing, and ~1×
 - `POST /api/events` now accepts `videoEvents` + `videoProgress`. Those rows are stored only when the tab’s NetAcad `id=` matches the class. A video POST **does not add minutes** (no `intervalSeconds`)
 - Extension **0.7.0**: MAIN-world `player-main.js` (hooks `video` + shadow DOM + Video.js, `all_frames`, including Brightcove hosts). Isolated `video-tracker.ts` decides skip/speed/watch. Background posts the signal and shows the in-page toast on the top NetAcad frame (the player often lives in an iframe, so the toast cannot come from the iframe itself)
 - Heartbeats still only tick from the **top** frame. Otherwise a Brightcove iframe would look “off site” every 10 seconds
 
-**Gate so far**
+**Gate (passed)**
 
-- `npm test` in `web/`: 22 tests (URL + heartbeat + skip/speed/watch %)
+- `npm test` in `web/`: URL + heartbeat + skip/speed/watch % (includes exact 5s jump and skip-to-end)
 - `npx tsx scripts/phase7-gate.mts`: skip + warning + 1.5× rate stored; watch % 10; video-only POST added 0 minutes; wrong-course skip did not bump the assigned-course row
-- Extension `npm run typecheck` + `npm run build` → load unpacked `extension/build` (version **0.7.0**)
-
-**Live NetAcad (still needed).** Encio already has lesson **1.1.1** open on the assigned course. The WORKFLOW test is: skip ahead → toast + `video_skip`; speed > 1× → `video_rate`; watch % only while visible / not idle / ~1×. That cannot finish until Monitor **0.7.0** is reloaded and the popup is signed in (recent heartbeats from that tab were `401`, so the student JWT is expired). Then run `npx tsx scripts/phase7-live-check.mts` from `web/`.
+- Live NetAcad as **ironfist1224@gmail.com** on ITN 101: `npx tsx scripts/phase7-live-check.mts` → `video_skip`, `video_rate`, `warning_shown`, live `video_progress`
+- Extension **0.7.4** (load unpacked `extension/build`)
 
 **Signup popup bug (5 Nov).** Clerk’s Sign up link and `signUpForceRedirectUrl` both navigated to `popup.html`, so the popup reloaded and showed sign-in again. Extension **0.7.1** keeps sign-in/sign-up in memory (`routing: "virtual"` plus a router that never changes the popup address). The button is **Create a student account**. Reload Monitor on `chrome://extensions` or the old popup is still running.
 
@@ -278,14 +277,11 @@ Encio can also create his own professor account at `/sign-up`. The test class st
 
 **Heartbeat 401 after signup (5 Nov).** Popup showed signed-in + joined, then **Sign in with the extension first** on a NetAcad tab. Join stores a ~60s session JWT; the background worker could not refresh it because popup Clerk (UI) does not write the chrome.storage client JWT that `createClerkClient({ background: true })` reads. Extension **0.7.2** captures FAPI `Clerk-Db-Jwt`, keeps one background Clerk client, and drops `syncHost` on the FAPI host. Reload Monitor, open the popup once, then focus the lesson.
 
-**How Encio finishes the live gate**
+**Live skip missed, then passed (5 Nov).** After 0.7.2, speed landed first. A +5s NetAcad button did not, because `jump <= 5` was ignored and `timeupdate` during seek hid the skip. **0.7.3** counts a 5s jump and freezes time while `seeking`. Encio skipped 5–10s; live check then passed. **0.7.4** also treats `ended` as a skip when the student jumps to the end (some players fire `ended` instead of `seeked`).
 
-1. Chrome → `chrome://extensions` → **Reload** on Monitor (must show **0.7.2**). If it is missing: **Load unpacked** → `extension/build`
-2. Student is already signed in as **ironfist1224@gmail.com**, joined **A4T-294G**
-3. Click the NetAcad lesson tab (so it is focused). Play the video, skip ahead more than 5 seconds, then set speed above 1×. You should see a bottom-right toast; the player must keep working
-4. From `web/`: `npx tsx scripts/phase7-live-check.mts`
+**One-skip toast (5 Nov).** A single skip was stored; the warning often appeared only after several skips. The player lives in an iframe, and the toast waited for a 1–2s ingest POST. **0.7.5** shows the toast immediately on the top NetAcad frame for every skip/speed, then logs the event.
 
-Do **not** start Phase 8 until that live check passes.
+**Skip-to-end still no toast (5 Nov).** 0.7.5 painted the warning at the bottom-right of the NetAcad page, behind the Brightcove player. Dragging to the end also arrived as many 1s scrubs, so it never counted as one skip. **0.7.6** counts a jump-to-end (including drag and `timeupdate` before `seeked`), and shows the toast on top of the video. **0.7.7** shows that toast once (on the player), not also on the NetAcad page.
 
 ---
 
@@ -299,8 +295,7 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 | Phase | What it is | Why it waits |
 | --- | --- | --- |
-| **7** | Video skip / speed / watch % + in-page warning on a live NetAcad lesson | Ingest/unit done. Finish live skip/speed, then this row goes away. |
-| **8** | Professor dashboard: roster, integrity bar, timeline | Need a live skip/speed in the DB and Phase 7 marked passed. |
+| **8** | Professor dashboard: roster, integrity bar, timeline | Phase 7 live skip/speed is in Neon. Build this next. |
 | **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. |
 
 ---
@@ -314,5 +309,5 @@ Encio asked whether we already had a database, and why the page was only plain t
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
 - Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Push with `npm run db:push` from `web/`.
-- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip ~5s; honest speed 1.05×. Extension version **0.7.2**. Live check: `npx tsx scripts/phase7-live-check.mts` from `web/`. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
+- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.7** (one toast on the video for the first skip, including skip-to-end). Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.
