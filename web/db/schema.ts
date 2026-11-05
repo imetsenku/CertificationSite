@@ -57,6 +57,8 @@ export const enrollments = pgTable(
     lastStatus: text("last_status"),
     /** Latest NetAcad lesson `view=`. Matching still uses the course `id=`. */
     lastViewId: text("last_view_id"),
+    /** Set when the student removes the class from the extension. The row and its history stay for the professor. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   },
   (table) => [
     unique("enrollments_student_class").on(table.studentId, table.classId),

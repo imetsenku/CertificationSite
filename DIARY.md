@@ -7,11 +7,11 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 - Encio: read a phase when you have time. Each one explains the idea, then what we actually did.
 - Later agents: read this at session start. After you finish a phase (or other meaningful work), **append** a dated section. Write so Encio can learn from it — why, not only which files changed. Do not dump PLAN.md. Do not paste secrets.
 
-**Where we are (as of 5 Nov 2026)**
+**Where we are (as of 6 Nov 2026)**
 
 - **v1 is finished.** Phases **0 through 9** passed.
-- Encio confirmed Phase 9 himself: sign out, sign in, new class, cold extension load, student join, skip, flag on the dashboard.
-- Next: nothing, until Encio asks for a new feature. Update [PLAN.md](PLAN.md) before building it.
+- After v1: popup **Delete** hides a class from the student. It does not unenroll. The professor still sees and tracks them. The student shows the class again by entering the class code.
+- Next: wait until Encio asks for another feature. Update [PLAN.md](PLAN.md) before building it.
 
 ---
 
@@ -335,7 +335,19 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 ## After v1
 
-No build phase is waiting. When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only that.
+When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only that.
+
+---
+
+## 6 Nov 2026 — popup Delete hides, it does not unenroll
+
+**Idea.** Encio wanted a Delete button on each class in the student popup. A real unenroll would take the student off the professor roster and stop tracking. That is not what he asked for. Delete only hides the class in the extension. The enrollment row, sessions, events, and video flags stay.
+
+**Why a timestamp, not a delete.** `enrollments.hidden_at` is null while the class is in the popup. Delete sets it to now. `GET /api/enrollment` skips those rows, so a reload of the extension does not bring the class back. `POST /api/join` with the same code clears `hidden_at`, so the student can open it again without creating a second enrollment (the unique student+class constraint would have blocked that anyway).
+
+**What we did not do.** We did not run `drizzle-kit push --force`. That still wants to rebuild a unique key by truncating `video_progress`. The column was added with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS hidden_at`. Professor dashboard queries still load every enrollment for the class, hidden or not.
+
+**Extension 0.7.14.** Each class row in the popup has a Delete button. After the last class is hidden, the join form comes back, but consent is not asked again. Reload the unpacked extension from `extension/build` after the build.
 
 ---
 
@@ -347,8 +359,8 @@ No build phase is waiting. When Encio asks for a feature, update [PLAN.md](PLAN.
 - Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
-- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts`. Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, and `last_view_id` (added with SQL, not `drizzle-kit push --force` — that push wanted to truncate `video_progress`).
+- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts`. Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, `last_view_id`, and `hidden_at` (added with SQL, not `drizzle-kit push --force` — that push wanted to truncate `video_progress`). Popup Delete sets `hidden_at`; it does not remove the row.
 - Dashboard: class card → `/classes/[classId]` roster → `/classes/[classId]/students/[studentId]`. Live if a heartbeat arrived within 45 seconds. Integrity is blank until a video starts. “Today” is the UTC day the session started. Encio’s classes: **ITN 201** `TNU-ZW5Z` (has the live student) and **Introduction To Networking** `UPG-E86G` (empty). `A4T-294G` belongs to the Phase5 Professor test account.
-- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.13** (Google sign-in opens a tab, then returns to the popup). Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
+- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Hide from popup: `POST /api/enrollment/leave` with `{ classId }` (does not unenroll). Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.14**. Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
 - **v1 finished 5 Nov 2026.** Phases 0–9 passed. Phase 9 was confirmed by Encio after he ran the signed-out → new class → cold extension load → skip → dashboard path himself.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.

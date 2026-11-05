@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { pickActiveEnrollment, publicEnrollment } from "./enrollment";
+import { pickActiveEnrollment, publicEnrollment, visibleStudentEnrollments } from "./enrollment";
 
 describe("pickActiveEnrollment", () => {
   const itn = { classId: "a", className: "ITN 101" };
@@ -16,6 +16,19 @@ describe("pickActiveEnrollment", () => {
 
   it("falls back to the first class after sign-in", () => {
     assert.equal(pickActiveEnrollment([itn, cyber], null)?.classId, "a");
+  });
+});
+
+describe("visibleStudentEnrollments", () => {
+  it("hides a class the student removed and keeps the others", () => {
+    const visible = visibleStudentEnrollments([
+      { classId: "a", hiddenAt: null },
+      { classId: "b", hiddenAt: new Date("2026-11-06T00:00:00Z") },
+    ]);
+    assert.deepEqual(
+      visible.map((row) => row.classId),
+      ["a"],
+    );
   });
 });
 

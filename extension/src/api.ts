@@ -115,6 +115,17 @@ export async function joinClass(joinCode: string, token?: string): Promise<Enrol
   };
 }
 
+export async function leaveClass(classId: string, token?: string) {
+  await apiFetch(
+    "/api/enrollment/leave",
+    {
+      method: "POST",
+      body: JSON.stringify({ classId }),
+    },
+    token,
+  );
+}
+
 export async function fetchEnrollments() {
   const data = (await apiFetch("/api/enrollment")) as {
     enrollments?: Enrollment[];

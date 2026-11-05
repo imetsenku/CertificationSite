@@ -21,6 +21,7 @@ export async function loadClassDashboard(
 
   const [enrollmentRows, sessionRows, eventRows, videoRows] = await Promise.all([
     db.query.enrollments.findMany({
+      // Popup Delete only sets hidden_at. The professor still sees and tracks the student.
       where: eq(enrollments.classId, classId),
       with: { student: true },
     }),

@@ -1,6 +1,6 @@
 # Certification Monitor — plan
 
-Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. Encio confirmed the end-to-end path. Update this file before changing product behavior.
+Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. Encio confirmed the end-to-end path. After v1: popup **Delete** hides a class from the student without unenrolling. Update this file before changing product behavior.
 
 ## Purpose
 
@@ -80,7 +80,7 @@ Optional later: allow-list of `view=` IDs for “only these modules this week.�
 
 ## Student extension
 
-Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
+Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. **Delete** on a class only hides it from that popup. The professor roster, time, and video flags stay. Typing the same class code shows it again. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
 
 Background service worker:
 
@@ -116,7 +116,7 @@ Ingest API (`POST /api/events`): batched heartbeats and video events from the ex
 
 - `profiles` — Clerk user id, role (`professor` | `student`), name
 - `classes` — name, professor, join code, `netacad_course_id` (launch `id=`), optional pasted URL
-- `enrollments` — student ↔ class
+- `enrollments` — student ↔ class. `hidden_at` is set when the student deletes the class from the popup; the row stays so the professor can still see and track them. Entering the class code clears `hidden_at`.
 - `sessions` — start/end, accumulated `active_seconds`
 - `events` — typed flags (`idle`, `tab_hidden`, `video_skip`, `video_rate`, `warning_shown`, `wrong_course`, `off_site`, …) plus small JSON metadata
 - `video_progress` — per student + video id: duration, watched ranges, `watch_percent`, skip count, max rate

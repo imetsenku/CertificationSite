@@ -1,6 +1,6 @@
 import { WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
 import { VIDEO_TOAST } from "../../web/lib/video-metrics";
-import { fetchEnrollments, joinClass, postHeartbeat, rememberBearer } from "./api";
+import { fetchEnrollments, joinClass, leaveClass, postHeartbeat, rememberBearer } from "./api";
 import { clearBearer, persistClerkCookies } from "./session";
 import { setBadge } from "./badge";
 import { getState, patchState, pickActiveEnrollment } from "./storage";
@@ -70,6 +70,36 @@ chrome.runtime.onMessage.addListener(
           sendResponse({
             ok: false,
             error: error instanceof Error ? error.message : "Could not join.",
+          });
+        });
+      return true;
+    }
+
+    if (message.type === "LEAVE_CLASS") {
+      void rememberBearer(message.token);
+      leaveClass(message.classId, message.token)
+        .then(async () => {
+          const current = await getState();
+          const enrollments = current.enrollments.filter(
+            (item) => item.classId !== message.classId,
+          );
+          const stillSelected = current.enrollment?.classId !== message.classId;
+          const enrollment = stillSelected ? current.enrollment : (enrollments[0] ?? null);
+          const state = await patchState({
+            enrollments,
+            enrollment,
+            status: enrollment ? "paused" : "needs_setup",
+            lastMessage: enrollment
+              ? `Selected ${enrollment.className}`
+              : "Removed from this popup. Enter the class code to use it again.",
+          });
+          await setBadge(enrollment ? "paused" : "needs_setup");
+          sendResponse({ ok: true, state });
+        })
+        .catch((error: unknown) => {
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : "Could not remove that class.",
           });
         });
       return true;

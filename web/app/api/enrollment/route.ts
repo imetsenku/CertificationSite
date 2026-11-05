@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { enrollments } from "@/db/schema";
 import { apiCorsJson, apiCorsOptions } from "@/lib/cors";
-import { pickActiveEnrollment, publicEnrollment } from "@/lib/enrollment";
+import { pickActiveEnrollment, publicEnrollment, visibleStudentEnrollments } from "@/lib/enrollment";
 import { ensureStudent } from "@/lib/student";
 
 export function OPTIONS(request: Request) {
@@ -16,12 +16,12 @@ export async function GET(request: Request) {
   }
 
   const rows = await getDb().query.enrollments.findMany({
-    where: eq(enrollments.studentId, student.profile.id),
+    where: and(eq(enrollments.studentId, student.profile.id), isNull(enrollments.hiddenAt)),
     with: { class: true },
     orderBy: (table, { asc: byCreated }) => [byCreated(table.createdAt)],
   });
 
-  const list = rows
+  const list = visibleStudentEnrollments(rows)
     .filter((row) => row.class)
     .map((row) => publicEnrollment(row.class));
   const enrollment = pickActiveEnrollment(list, null);

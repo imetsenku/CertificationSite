@@ -51,6 +51,12 @@ export type SelectClassMessage = {
   classId: string;
 };
 
+export type LeaveClassMessage = {
+  type: "LEAVE_CLASS";
+  classId: string;
+  token?: string;
+};
+
 export type SignOutMessage = { type: "SIGN_OUT" };
 
 export type ClerkTicketMessage = {
@@ -81,6 +87,7 @@ export type ExtensionMessage =
   | SessionMessage
   | GetStateMessage
   | SelectClassMessage
+  | LeaveClassMessage
   | SignOutMessage
   | ClerkTicketMessage
   | ToastTopMessage

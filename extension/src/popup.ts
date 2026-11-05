@@ -147,7 +147,7 @@ async function render() {
   app.replaceChildren();
   if (classes.length === 0) {
     showJoinForm = false;
-    renderJoin(name, state, { requireConsent: true });
+    renderJoin(name, state, { requireConsent: !state.consented });
     return;
   }
 
@@ -296,6 +296,8 @@ function classPicker(state: StoredState, classes: Enrollment[]) {
 
   for (const item of classes) {
     const selected = item.classId === state.enrollment?.classId;
+    const row = document.createElement("div");
+    row.className = "class-row";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "class-option";
@@ -313,7 +315,36 @@ function classPicker(state: StoredState, classes: Enrollment[]) {
         void render();
       });
     });
-    wrap.append(button);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "class-delete";
+    remove.textContent = "Delete";
+    remove.title = "Remove from this popup. Your instructor keeps the record.";
+    remove.addEventListener("click", () => {
+      remove.disabled = true;
+      void (async () => {
+        await persistSessionForBackground();
+        const token = (await clerk.session?.getToken()) ?? undefined;
+        chrome.runtime.sendMessage(
+          { type: "LEAVE_CLASS", classId: item.classId, token },
+          (response: { ok?: boolean; error?: string }) => {
+            remove.disabled = false;
+            if (!response?.ok) {
+              const error = document.createElement("p");
+              error.className = "error";
+              error.textContent = response?.error ?? "Could not remove that class.";
+              row.append(error);
+              return;
+            }
+            void render();
+          },
+        );
+      })();
+    });
+
+    row.append(button, remove);
+    wrap.append(row);
   }
   return wrap;
 }

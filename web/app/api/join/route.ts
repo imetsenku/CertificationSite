@@ -54,6 +54,11 @@ export async function POST(request: Request) {
       studentId: student.profile.id,
       classId: klass.id,
     });
+  } else if (existing.hiddenAt) {
+    await db
+      .update(enrollments)
+      .set({ hiddenAt: null })
+      .where(eq(enrollments.id, existing.id));
   }
 
   return apiCorsJson(request, publicEnrollment(klass));

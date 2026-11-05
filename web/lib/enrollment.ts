@@ -19,6 +19,11 @@ export function publicEnrollment(klass: {
   };
 }
 
+/** Classes the student still sees in the extension. Hidden rows stay in the database. */
+export function visibleStudentEnrollments<T extends { hiddenAt: Date | null }>(rows: T[]) {
+  return rows.filter((row) => row.hiddenAt == null);
+}
+
 export function pickActiveEnrollment<T extends { classId: string }>(
   list: T[],
   previousClassId: string | null | undefined,

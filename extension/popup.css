@@ -196,11 +196,18 @@ dd {
   gap: 8px;
 }
 
+.class-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
 .class-option {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 10px 12px;
   text-align: left;
   color: var(--ink);
@@ -227,6 +234,21 @@ dd {
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0.06em;
+}
+
+.class-delete {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  color: #ff9c9c;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.class-delete:hover {
+  background: var(--surface-2);
 }
 
 #clerk-mount {
