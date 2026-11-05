@@ -61,7 +61,8 @@ window.addEventListener("message", (event) => {
   lastProgressAt = now;
 
   if (signal.toast) {
-    showToast(signal.toast);
+    if (isTopFrame()) showToast(signal.toast);
+    else void chrome.runtime.sendMessage({ type: "TOAST_TOP", text: signal.toast });
   }
 
   void chrome.runtime.sendMessage({
@@ -73,41 +74,22 @@ window.addEventListener("message", (event) => {
   });
 });
 
-function toastHost(): { parent: Element; position: "fixed" | "absolute" } {
-  const full = document.fullscreenElement;
-  if (full instanceof HTMLElement && !(full instanceof HTMLMediaElement)) {
-    return { parent: full, position: "absolute" };
-  }
-  const player =
-    document.querySelector(".video-js") ||
-    document.querySelector("[data-player]") ||
-    document.querySelector("video")?.parentElement;
-  if (
-    player instanceof HTMLElement &&
-    player !== document.body &&
-    player !== document.documentElement
-  ) {
-    return { parent: player, position: "absolute" };
-  }
-  return { parent: document.documentElement, position: "fixed" };
-}
-
 function showToast(text: string) {
+  if (!isTopFrame()) return;
   const existing = document.getElementById("monitor-toast");
   existing?.remove();
 
-  const { parent, position } = toastHost();
   const el = document.createElement("div");
   el.id = "monitor-toast";
   el.setAttribute("role", "status");
   el.textContent = text;
   el.style.cssText = [
-    `position:${position}`,
+    "position:fixed",
     "z-index:2147483647",
     "left:50%",
     "top:16px",
     "transform:translateX(-50%)",
-    "max-width:min(320px, calc(100% - 24px))",
+    "max-width:min(360px, calc(100% - 24px))",
     "padding:12px 14px",
     "background:#0f1011",
     "color:#f7f8f8",
@@ -117,6 +99,6 @@ function showToast(text: string) {
     "box-shadow:0 8px 24px rgba(0,0,0,.4)",
     "pointer-events:none",
   ].join(";");
-  parent.appendChild(el);
+  document.documentElement.appendChild(el);
   window.setTimeout(() => el.remove(), 8000);
 }
