@@ -53,6 +53,11 @@ export type SelectClassMessage = {
 
 export type SignOutMessage = { type: "SIGN_OUT" };
 
+export type ClerkTicketMessage = {
+  type: "CLERK_TICKET";
+  ticket: string;
+};
+
 export type VideoSignalMessage = {
   type: "VIDEO_SIGNAL";
   url: string;
@@ -77,5 +82,6 @@ export type ExtensionMessage =
   | GetStateMessage
   | SelectClassMessage
   | SignOutMessage
+  | ClerkTicketMessage
   | ToastTopMessage
   | VideoSignalMessage;

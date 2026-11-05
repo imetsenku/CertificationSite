@@ -10,6 +10,8 @@ import { classesForPopup } from "./storage";
 
 const publishableKey = process.env.CLERK_PUBLISHABLE_KEY;
 const POPUP_URL = chrome.runtime.getURL("popup.html");
+const API_BASE_URL = process.env.API_BASE_URL.replace(/\/$/, "");
+const CLERK_TICKET_KEY = "clerkTicket";
 
 captureClerkClientJwtFromFetch();
 
@@ -96,6 +98,7 @@ async function render() {
           ? "Create a student account. Use an email that is not your professor login."
           : "Sign in as a student. Professors use the website.",
       ),
+      googleButton(),
       switchMode,
       mount,
     );
@@ -397,8 +400,23 @@ async function requestState(): Promise<StoredState> {
   return state?.status ? state : emptyState();
 }
 
-async function consumeTicketIfPresent() {
-  const ticket = new URLSearchParams(location.search).get("__clerk_ticket");
+function googleButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn-primary";
+  button.textContent = "Continue with Google";
+  button.addEventListener("click", () => {
+    chrome.tabs.create({ url: `${API_BASE_URL}/extension-auth` });
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent =
+      "Finish Google in the new tab. This popup will close. Open Monitor again when that tab says you are signed in.";
+    button.replaceWith(note);
+  });
+  return button;
+}
+
+async function acceptTicket(ticket: string) {
   if (!ticket || clerk.user || !clerk.client) return;
   const attempt = await clerk.client.signIn.create({
     strategy: "ticket",
@@ -408,6 +426,17 @@ async function consumeTicketIfPresent() {
     await clerk.setActive({ session: attempt.createdSessionId });
     await persistSessionForBackground();
   }
+}
+
+async function consumeTicketIfPresent() {
+  const fromUrl = new URLSearchParams(location.search).get("__clerk_ticket");
+  const stored = await chrome.storage.local.get(CLERK_TICKET_KEY);
+  const fromStorage =
+    typeof stored[CLERK_TICKET_KEY] === "string" ? stored[CLERK_TICKET_KEY] : "";
+  if (fromStorage) await chrome.storage.local.remove(CLERK_TICKET_KEY);
+  const ticket = fromUrl || fromStorage;
+  if (!ticket) return;
+  await acceptTicket(ticket);
 }
 
 clerk
@@ -435,6 +464,9 @@ clerk
       void render();
     });
     chrome.storage.onChanged.addListener((changes) => {
+      if (changes[CLERK_TICKET_KEY]?.newValue && !clerk.user) {
+        void consumeTicketIfPresent().then(() => render());
+      }
       if (!clerk.user) return;
       if (
         !changes.enrollment &&

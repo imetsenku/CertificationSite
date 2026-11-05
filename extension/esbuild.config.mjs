@@ -107,7 +107,7 @@ function writeStatic() {
     manifest_version: 3,
     name: "Monitor",
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
-    version: "0.7.12",
+    version: "0.7.13",
     key: crx.publicKey,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
     host_permissions: [
@@ -125,6 +125,9 @@ function writeStatic() {
     action: {
       default_title: "Monitor",
       default_popup: "popup.html",
+    },
+    externally_connectable: {
+      matches: ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
     },
     background: {
       service_worker: "background.js",

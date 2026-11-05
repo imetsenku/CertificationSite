@@ -80,7 +80,7 @@ Optional later: allow-list of `view=` IDs for “only these modules this week.�
 
 ## Student extension
 
-Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another.
+Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
 
 Background service worker:
 

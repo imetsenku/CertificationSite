@@ -230,7 +230,13 @@ dd {
 }
 
 #clerk-mount {
-  min-height: 280px;
+  min-height: 220px;
+}
+
+#clerk-mount .cl-socialButtonsRoot,
+#clerk-mount .cl-socialButtons,
+#clerk-mount .cl-dividerRow {
+  display: none !important;
 }
 
 #clerk-mount .cl-headerTitle,
