@@ -185,6 +185,17 @@ async function applyHeartbeat(
     sessionId = open?.id ?? null;
   }
 
+  await db
+    .update(enrollments)
+    .set({
+      lastSeenAt: new Date(),
+      lastStatus: decision.status,
+      ...(decision.viewId ? { lastViewId: decision.viewId } : {}),
+    })
+    .where(
+      and(eq(enrollments.studentId, student.id), eq(enrollments.classId, klass.id)),
+    );
+
   return {
     credited: shouldCredit,
     status: decision.status,

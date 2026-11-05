@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { profiles } from "@/db/schema";
 
@@ -45,4 +46,12 @@ export async function ensureProfessor() {
   return db.query.profiles.findFirst({
     where: eq(profiles.clerkUserId, userId),
   });
+}
+
+/** Professor pages. Signed-out users go to sign-in. A student account gets no dashboard. */
+export async function requireProfessor() {
+  const profile = await ensureProfessor();
+  if (!profile) redirect("/sign-in");
+  if (profile.role !== "professor") return null;
+  return profile;
 }

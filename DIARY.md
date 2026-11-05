@@ -9,8 +9,8 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2, 3, 4, 5, 6, 7** passed.
-- Next: **Phase 8 — Professor dashboard** (roster, integrity bar, timeline).
+- Phases **0, 1, 2, 3, 4, 5, 6, 7, 8** passed.
+- Next: **Phase 9 — End-to-end** (cold extension load, then the flag on the dashboard).
 
 ---
 
@@ -287,6 +287,33 @@ Encio can also create his own professor account at `/sign-up`. The test class st
 
 ---
 
+### Phase 8 — Professor dashboard
+
+**Idea.** Phases 6 and 7 already store heartbeats, skips, and speed in Neon. The professor still only saw a join code. Phase 8 turns that into a roster: who is here, how they used the video, and a timeline of what was logged. The score is a signal. It does not lock NetAcad.
+
+**How the score works.** Until a student starts a video, integrity is **—**. After that, the server mixes three parts: average watch % (50%), skip cleanliness `100 − 12 × skips` (30%), and speed honesty (20%: 100 at or under 1.05×, then 70, 40, and 10). Each wrong-course event subtracts 8, capped at 20. Round to an integer. **80–100** Solid, **50–79** Watch, **0–49** At risk. Idle, a hidden tab, and “last seen” do not move the score. Those already pause time.
+
+**Why a new timestamp.** Credited heartbeats only added seconds to the open session. A student could study for an hour and the roster would still look stale, because we never stored “last heartbeat.” Each heartbeat now updates the enrollment: `last_seen_at`, `last_status`, and the lesson `view=` when there is one. Seen within 45 seconds stays live (Tracking, Idle, Paused, or Warning). Older than that is Offline, and we still show when the extension was last seen. `drizzle-kit push` wanted to rebuild a unique key by truncating `video_progress`, which would have deleted the Phase 7 skips. The three columns were added with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` instead. Do not run `drizzle-kit push --force` on this database.
+
+**What we built**
+
+- Score: `web/lib/integrity.ts`. Roster math: `web/lib/dashboard.ts`. Queries: `web/lib/class-dashboard.ts`.
+- `/classes` cards open `/classes/[classId]`. A student row opens `/classes/[classId]/students/[studentId]`.
+- Roster: integrity bar, live status, lesson `view=`, today and total active time, skip count, speed-ups, lowest watch %, last seen. The page refreshes about every 15 seconds.
+- Student page: the three score parts, the session timeline, and each video. A `blob:` player address is labeled **Player video** so the raw address is not the title.
+- A professor only sees their own classes. Another professor’s class id is a 404.
+
+**Gate (passed in the browser, signed in as Encio)**
+
+- **ITN 201** (`TNU-ZW5Z`) roster showed **ironfist1224@gmail.com**, skip **1** in red, integrity **36 · At risk** (watch 14, one skip, speed 2.0×), and last seen updating while the extension was reporting.
+- Student timeline included **Video skip logged** (“Jumped from 1s to 15s”) and **Playback sped up** (2.0×).
+- **Introduction To Networking** has no students yet, and the roster says so.
+- Opening the Phase 5 class id while signed in as Encio returns **404**. That class (`A4T-294G`) belongs to the **Phase5 Professor** test account. Its two students and their skips are still in Neon; they are not on Encio’s roster.
+
+**Today vs total.** “Today” sums sessions that started on the current UTC day. A session that started yesterday keeps its minutes in the total only.
+
+---
+
 ### Also this session (not a workflow phase)
 
 Encio asked whether we already had a database, and why the page was only plain text. Answers: no database until Phase 3; plain text is the Phase 1 placeholder. Then we added this diary so future sessions and Encio have a readable history.
@@ -297,8 +324,7 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 | Phase | What it is | Why it waits |
 | --- | --- | --- |
-| **8** | Professor dashboard: roster, integrity bar, timeline | Phase 7 live skip/speed is in Neon. Build this next. |
-| **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. |
+| **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. The dashboard itself is in. |
 
 ---
 
@@ -310,6 +336,7 @@ Encio asked whether we already had a database, and why the page was only plain t
 - Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
-- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Push with `npm run db:push` from `web/`.
+- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts`. Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, and `last_view_id` (added with SQL, not `drizzle-kit push --force` — that push wanted to truncate `video_progress`).
+- Dashboard: class card → `/classes/[classId]` roster → `/classes/[classId]/students/[studentId]`. Live if a heartbeat arrived within 45 seconds. Integrity is blank until a video starts. “Today” is the UTC day the session started. Encio’s classes: **ITN 201** `TNU-ZW5Z` (has the live student) and **Introduction To Networking** `UPG-E86G` (empty). `A4T-294G` belongs to the Phase5 Professor test account.
 - Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.13** (Google sign-in opens a tab, then returns to the popup). Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.

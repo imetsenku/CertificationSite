@@ -51,6 +51,12 @@ export const enrollments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    /** Updated on each heartbeat so the roster can show live status and last seen. */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /** Heartbeat status: tracking, idle, paused, or warning. */
+    lastStatus: text("last_status"),
+    /** Latest NetAcad lesson `view=`. Matching still uses the course `id=`. */
+    lastViewId: text("last_view_id"),
   },
   (table) => [
     unique("enrollments_student_class").on(table.studentId, table.classId),
