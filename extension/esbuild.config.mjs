@@ -87,6 +87,15 @@ const builds = [
     sourcemap: true,
     define,
   },
+  {
+    entryPoints: [join(root, "src/player-main.ts")],
+    outfile: join(root, "build/player-main.js"),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es2022",
+    sourcemap: true,
+  },
 ];
 
 function writeStatic() {
@@ -98,11 +107,14 @@ function writeStatic() {
     manifest_version: 3,
     name: "Monitor",
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
-    version: "0.6.0",
+    version: "0.7.2",
     key: crx.publicKey,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
     host_permissions: [
       "https://www.netacad.com/*",
+      "https://players.brightcove.net/*",
+      "https://*.brightcove.com/*",
+      "https://*.brightcove.net/*",
       "http://localhost:3000/*",
       `https://${clerkHost}/*`,
       "https://*.clerk.accounts.dev/*",
@@ -117,9 +129,27 @@ function writeStatic() {
     },
     content_scripts: [
       {
-        matches: ["https://www.netacad.com/*"],
+        matches: [
+          "https://www.netacad.com/*",
+          "https://players.brightcove.net/*",
+          "https://*.brightcove.com/*",
+          "https://*.brightcove.net/*",
+        ],
         js: ["content.js"],
+        all_frames: true,
         run_at: "document_idle",
+      },
+      {
+        matches: [
+          "https://www.netacad.com/*",
+          "https://players.brightcove.net/*",
+          "https://*.brightcove.com/*",
+          "https://*.brightcove.net/*",
+        ],
+        js: ["player-main.js"],
+        all_frames: true,
+        world: "MAIN",
+        run_at: "document_start",
       },
     ],
   };

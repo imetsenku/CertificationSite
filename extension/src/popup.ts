@@ -1,46 +1,90 @@
 import { createClerkClient } from "@clerk/chrome-extension/client";
 import { clerkAppearance } from "../../web/lib/clerk-appearance";
+import {
+  captureClerkClientJwtFromFetch,
+  persistClerkCookies,
+  rememberBearer,
+} from "./session";
 import type { StoredState } from "./types";
 
 const publishableKey = process.env.CLERK_PUBLISHABLE_KEY;
-const clerkFrontendHost = process.env.CLERK_FRONTEND_HOST;
 const POPUP_URL = chrome.runtime.getURL("popup.html");
-const STORAGE_JWT_KEY = `${clerkFrontendHost}|__clerk_client_jwt|v2`;
+
+captureClerkClientJwtFromFetch();
 
 const clerk = createClerkClient({ publishableKey });
 const app = document.getElementById("app") as HTMLDivElement;
 let renderGen = 0;
+let renderedUserId: string | undefined;
+let authView: "sign-in" | "sign-up" = "sign-in";
+
+/** Clerk must not assign location inside a popup. A real navigation reloads sign-in. */
+function keepNavigationInsidePopup(to: string) {
+  if (to.includes("sign-up") && authView !== "sign-up") {
+    authView = "sign-up";
+    void render();
+    return;
+  }
+  if (to.includes("sign-in") && authView !== "sign-in") {
+    authView = "sign-in";
+    void render();
+  }
+}
 
 async function persistSessionForBackground() {
-  if (!clerkFrontendHost) return;
-  const url = `https://${clerkFrontendHost}`;
-  const names = ["__clerk_db_jwt", "__client"];
-  for (const name of names) {
-    const cookie = await chrome.cookies.get({ url, name });
-    if (cookie?.value) {
-      await chrome.storage.local.set({ [STORAGE_JWT_KEY]: cookie.value });
-      return;
-    }
-  }
+  await persistClerkCookies();
+  const token = (await clerk.session?.getToken()) ?? undefined;
+  await rememberBearer(token);
+  chrome.runtime.sendMessage({ type: "SESSION", token });
 }
 
 async function render() {
   const gen = ++renderGen;
+  renderedUserId = clerk.user?.id;
   app.replaceChildren();
 
   if (!clerk.user) {
+    const signingUp = authView === "sign-up";
     const mount = document.createElement("div");
     mount.id = "clerk-mount";
+    const switchMode = document.createElement("button");
+    switchMode.type = "button";
+    switchMode.className = signingUp ? "btn-secondary" : "btn-primary";
+    switchMode.textContent = signingUp
+      ? "Already have an account? Sign in"
+      : "Create a student account";
+    switchMode.addEventListener("click", () => {
+      authView = signingUp ? "sign-in" : "sign-up";
+      void render();
+    });
     app.append(
       heading("Monitor"),
-      p("Sign in as a student. Professors use the website."),
+      p(
+        signingUp
+          ? "Create a student account. Use an email that is not your professor login."
+          : "Sign in as a student. Professors use the website.",
+      ),
+      switchMode,
       mount,
     );
-    clerk.mountSignIn(mount, {
-      appearance: clerkAppearance,
-      signUpUrl: POPUP_URL,
-      forceRedirectUrl: POPUP_URL,
-    });
+    const auth = {
+      appearance: {
+        ...clerkAppearance,
+        elements: {
+          ...clerkAppearance.elements,
+          footer: { display: "none" },
+          footerAction: { display: "none" },
+        },
+      },
+      // Virtual routing keeps email-code steps in this popup. The public prop
+      // union only lists hash/path, which navigate the popup and reload sign-in.
+      routing: "virtual" as "hash",
+    };
+    if (signingUp) {
+      clerk.mountSignUp(mount, auth);
+    } else {
+      clerk.mountSignIn(mount, auth);
+    }
     return;
   }
 
@@ -245,9 +289,13 @@ clerk
   .load({
     appearance: clerkAppearance,
     afterSignOutUrl: POPUP_URL,
-    signInForceRedirectUrl: POPUP_URL,
-    signUpForceRedirectUrl: POPUP_URL,
     allowedRedirectProtocols: ["chrome-extension:"],
+    routerPush: (to) => {
+      keepNavigationInsidePopup(to);
+    },
+    routerReplace: (to) => {
+      keepNavigationInsidePopup(to);
+    },
   })
   .then(async () => {
     try {
@@ -255,11 +303,18 @@ clerk
     } catch {
       // Invalid or already-used ticket; show the normal sign-in form.
     }
-    clerk.addListener(() => {
+    clerk.addListener(({ user }) => {
+      const next = user?.id;
+      if (next) void persistSessionForBackground();
+      if (next === renderedUserId) return;
       void render();
     });
-    chrome.storage.onChanged.addListener(() => {
-      if (clerk.user) void render();
+    chrome.storage.onChanged.addListener((changes) => {
+      if (!clerk.user) return;
+      if (!changes.enrollment && !changes.status && !changes.lastMessage && !changes.consented) {
+        return;
+      }
+      void render();
     });
     void render();
   })

@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import { getDb } from "../db/index.ts";
-import { classes, enrollments, events, profiles, sessions } from "../db/schema.ts";
+import { getDb } from "../db";
+import { classes, enrollments, events, profiles, sessions } from "../db/schema";
 
 const envText = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "..", ".env.local"),

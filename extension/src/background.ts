@@ -1,5 +1,7 @@
 import { WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
+import { VIDEO_TOAST } from "../../web/lib/video-metrics";
 import { joinClass, postHeartbeat, rememberBearer } from "./api";
+import { clearBearer, persistClerkCookies } from "./session";
 import { setBadge } from "./badge";
 import { getState, patchState } from "./storage";
 import type { ExtensionMessage } from "./types";
@@ -30,6 +32,13 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === "SESSION") {
+      void persistClerkCookies();
+      void rememberBearer(message.token);
+      sendResponse({ ok: true });
+      return true;
+    }
+
     if (message.type === "JOIN") {
       void rememberBearer(message.token);
       joinClass(message.joinCode, message.token)
@@ -53,7 +62,7 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === "SIGN_OUT") {
-      void chrome.storage.local.remove("monitorBearer");
+      void clearBearer();
       patchState({
         consented: false,
         enrollment: null,
@@ -84,11 +93,24 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === "VIDEO_SIGNAL") {
+      void handleVideoSignal({
+        url: netacadUrlForIngest(sender.tab?.url, message.url),
+        tabVisible: message.tabVisible,
+        videoEvents: message.videoEvents,
+        videoProgress: message.videoProgress,
+        windowId: sender.tab?.windowId,
+        tabId: sender.tab?.id,
+      }).then(sendResponse);
+      return true;
+    }
+
     return false;
   },
 );
 
 chrome.idle.onStateChanged.addListener(() => {
+  void broadcastIdle();
   void refreshFromActiveTab();
 });
 
@@ -152,6 +174,7 @@ async function handleTick(input: {
     });
     await setBadge(result.status);
     await maybeToast(input.tabId, result.status, result.pauseReason);
+    await sendIdleToTab(input.tabId);
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Heartbeat failed.";
@@ -231,6 +254,94 @@ async function maybeToast(
   } catch {
     // Ignore missing content script.
   }
+}
+
+async function handleVideoSignal(input: {
+  url: string;
+  tabVisible: boolean;
+  videoEvents: import("./types").VideoSignalMessage["videoEvents"];
+  videoProgress: import("./types").VideoSignalMessage["videoProgress"];
+  windowId?: number;
+  tabId?: number;
+}) {
+  const state = await getState();
+  if (!state.consented || !state.enrollment) return { skipped: true };
+
+  const idleState = await chrome.idle.queryState(IDLE_SECONDS);
+  const idle = idleState !== "active";
+  let windowFocused = false;
+  if (typeof input.windowId === "number") {
+    try {
+      const win = await chrome.windows.get(input.windowId);
+      windowFocused = Boolean(win.focused);
+    } catch {
+      windowFocused = false;
+    }
+  }
+
+  try {
+    const result = await postHeartbeat({
+      classId: state.enrollment.classId,
+      url: input.url,
+      tabVisible: input.tabVisible,
+      windowFocused,
+      idle,
+      videoEvents: input.videoEvents,
+      videoProgress: input.videoProgress,
+    });
+    if (input.videoEvents.some((event) => event.type === "video_skip" || event.type === "video_rate")) {
+      const text = input.videoEvents.some((event) => event.type === "video_skip")
+        ? VIDEO_TOAST.skip
+        : VIDEO_TOAST.rate;
+      await setBadge("warning");
+      await patchState({
+        status: "warning",
+        lastMessage: text,
+      });
+      if (typeof input.tabId === "number") {
+        try {
+          await chrome.tabs.sendMessage(input.tabId, { type: "TOAST", text });
+        } catch {
+          // Content script not injected yet.
+        }
+      }
+    }
+    return result;
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Video ingest failed." };
+  }
+}
+
+async function sendIdleToTab(tabId?: number) {
+  if (typeof tabId !== "number") return;
+  const idleState = await chrome.idle.queryState(IDLE_SECONDS);
+  try {
+    await chrome.tabs.sendMessage(tabId, {
+      type: "MONITOR_STATE",
+      idle: idleState !== "active",
+    });
+  } catch {
+    // Content script not injected yet.
+  }
+}
+
+async function broadcastIdle() {
+  const tabs = [
+    ...(await chrome.tabs.query({ url: "https://www.netacad.com/*" })),
+    ...(await chrome.tabs.query({ url: "https://players.brightcove.net/*" })),
+  ];
+  for (const tab of tabs) {
+    await sendIdleToTab(tab.id);
+  }
+}
+
+function netacadUrlForIngest(tabUrl: string | undefined, frameUrl: string) {
+  try {
+    if (tabUrl && new URL(tabUrl).hostname === "www.netacad.com") return tabUrl;
+  } catch {
+    // Ignore malformed tab URLs and fall back to the frame URL.
+  }
+  return frameUrl;
 }
 
 function statusMessage(

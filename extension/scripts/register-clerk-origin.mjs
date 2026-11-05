@@ -80,7 +80,16 @@ const native = await clerkFetch("/instance", {
   body: JSON.stringify({ native_api_enabled: true }),
 });
 
+// Chrome extension popups cannot run Clerk Device Intelligence (it loads
+// remote JS from cdn.protect.clerk.com, which MV3 pages cannot execute).
+// If that protection stays on, every student sign-up shows actionBlocked.
+const protect = await clerkFetch("/instance/protect", {
+  method: "PATCH",
+  body: JSON.stringify({ specter_enabled: false, rules_enabled: false }),
+});
+
 console.log(`Clerk origin registered: ${origin}`);
 console.log(`redirect=${redirect.ok || redirect.status === 422 ? "ok" : redirect.status}`);
 console.log(`native_api_patch=${native.ok ? "ok" : native.status}`);
+console.log(`protect_patch=${protect.ok ? "ok" : protect.status}`);
 console.log(`instance_keys=${Object.keys(instance.data).sort().join(",")}`);

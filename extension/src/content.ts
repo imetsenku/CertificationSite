@@ -1,6 +1,16 @@
+import { handlePlayerMessage, type PlayerMessage } from "./video-tracker";
+
 const TICK_MS = 10_000;
 
+let idle = false;
+let lastProgressAt = 0;
+
+function isTopFrame() {
+  return window === window.top;
+}
+
 function tick() {
+  if (!isTopFrame()) return;
   void chrome.runtime.sendMessage({
     type: "NETACAD_TICK",
     url: location.href,
@@ -12,17 +22,54 @@ tick();
 setInterval(tick, TICK_MS);
 document.addEventListener("visibilitychange", tick);
 
-chrome.runtime.onMessage.addListener((message: { type?: string; text?: string }) => {
-  if (message.type === "REQUEST_TICK") {
-    tick();
-    return;
-  }
-  if (message.type === "TOAST" && message.text) {
-    showToast(message.text);
-  }
+chrome.runtime.onMessage.addListener(
+  (message: { type?: string; text?: string; idle?: boolean }) => {
+    if (message.type === "REQUEST_TICK") {
+      tick();
+      return;
+    }
+    if (message.type === "MONITOR_STATE" && typeof message.idle === "boolean") {
+      idle = message.idle;
+      return;
+    }
+    if (message.type === "TOAST" && message.text) {
+      showToast(message.text);
+    }
+  },
+);
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window) return;
+  const data = event.data as PlayerMessage | undefined;
+  if (!data || data.source !== "monitor-player") return;
+
+  const signal = handlePlayerMessage(data, {
+    tabVisible: document.visibilityState === "visible",
+    idle,
+  });
+  if (!signal) return;
+
+  const now = Date.now();
+  const flush =
+    signal.events.length > 0 ||
+    data.event === "pause" ||
+    data.event === "ended" ||
+    data.event === "seeked" ||
+    (data.event === "timeupdate" && now - lastProgressAt > 10_000);
+  if (!flush) return;
+  lastProgressAt = now;
+
+  void chrome.runtime.sendMessage({
+    type: "VIDEO_SIGNAL",
+    url: location.href,
+    tabVisible: document.visibilityState === "visible",
+    videoEvents: signal.events,
+    videoProgress: signal.progress,
+  });
 });
 
 function showToast(text: string) {
+  if (!isTopFrame()) return;
   const existing = document.getElementById("monitor-toast");
   existing?.remove();
 

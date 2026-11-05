@@ -1,30 +1,53 @@
 import { createClerkClient } from "@clerk/chrome-extension/client";
-import type { Enrollment } from "./types";
+import {
+  clerkPublishableKey,
+  persistClerkCookies,
+  persistClerkClientJwt,
+  readBearer,
+  rememberBearer,
+} from "./session";
+import type { Enrollment, VideoSignalMessage } from "./types";
 
 const API_BASE_URL = process.env.API_BASE_URL.replace(/\/$/, "");
-const publishableKey = process.env.CLERK_PUBLISHABLE_KEY;
-const clerkFrontendHost = process.env.CLERK_FRONTEND_HOST;
 
-export async function rememberBearer(token?: string) {
-  if (!token) return;
-  await chrome.storage.local.set({ monitorBearer: token });
+export { rememberBearer };
+
+type BackgroundClerk = Awaited<ReturnType<typeof createClerkClient>>;
+let backgroundClerk: BackgroundClerk | null = null;
+let backgroundClerkLoading: Promise<BackgroundClerk> | null = null;
+
+async function getBackgroundClerk() {
+  if (backgroundClerk) return backgroundClerk;
+  if (backgroundClerkLoading) return backgroundClerkLoading;
+  backgroundClerkLoading = createClerkClient({
+    publishableKey: clerkPublishableKey(),
+    background: true,
+  })
+    .then((clerk) => {
+      backgroundClerk = clerk;
+      return clerk;
+    })
+    .finally(() => {
+      backgroundClerkLoading = null;
+    });
+  return backgroundClerkLoading;
 }
 
 export async function getSessionToken() {
-  const clerk = await createClerkClient({
-    publishableKey,
-    background: true,
-    syncHost: clerkFrontendHost ? `https://${clerkFrontendHost}` : undefined,
-  });
-  if (clerk.session) {
-    const fresh = await clerk.session.getToken();
-    if (fresh) {
-      await rememberBearer(fresh);
-      return fresh;
+  await persistClerkCookies();
+  try {
+    const clerk = await getBackgroundClerk();
+    if (clerk.session) {
+      const fresh = await clerk.session.getToken();
+      if (fresh) {
+        await rememberBearer(fresh);
+        return fresh;
+      }
     }
+  } catch {
+    // Fall through to the last token the popup stored.
   }
-  const stored = await chrome.storage.local.get("monitorBearer");
-  return typeof stored.monitorBearer === "string" ? stored.monitorBearer : null;
+  return readBearer();
 }
 
 async function apiFetch(path: string, init: RequestInit = {}, tokenOverride?: string) {
@@ -42,10 +65,17 @@ async function apiFetch(path: string, init: RequestInit = {}, tokenOverride?: st
     },
   });
 
+  const header =
+    response.headers.get("Clerk-Db-Jwt") ?? response.headers.get("Authorization");
+  if (header) await persistClerkClientJwt(header);
+
   const data = (await response.json().catch(() => ({}))) as {
     error?: string;
   };
   if (!response.ok) {
+    if (response.status === 401) {
+      backgroundClerk = null;
+    }
     throw new Error(data.error ?? `Request failed (${response.status})`);
   }
   return data;
@@ -81,7 +111,9 @@ export async function postHeartbeat(body: {
   tabVisible: boolean;
   windowFocused: boolean;
   idle: boolean;
-  intervalSeconds: number;
+  intervalSeconds?: number;
+  videoEvents?: VideoSignalMessage["videoEvents"];
+  videoProgress?: VideoSignalMessage["videoProgress"];
 }) {
   return apiFetch("/api/events", {
     method: "POST",

@@ -33,12 +33,36 @@ export type JoinMessage = {
   token?: string;
 };
 
+export type SessionMessage = {
+  type: "SESSION";
+  token?: string;
+};
+
 export type GetStateMessage = { type: "GET_STATE" };
 
 export type SignOutMessage = { type: "SIGN_OUT" };
 
+export type VideoSignalMessage = {
+  type: "VIDEO_SIGNAL";
+  url: string;
+  tabVisible: boolean;
+  videoEvents: Array<{
+    type: "video_skip" | "video_rate" | "warning_shown";
+    videoId: string;
+    metadata: Record<string, unknown>;
+  }>;
+  videoProgress: {
+    videoId: string;
+    durationSeconds: number | null;
+    watchedRanges: Array<{ start: number; end: number }>;
+    maxRate: number;
+  };
+};
+
 export type ExtensionMessage =
   | TickMessage
   | JoinMessage
+  | SessionMessage
   | GetStateMessage
-  | SignOutMessage;
+  | SignOutMessage
+  | VideoSignalMessage;
