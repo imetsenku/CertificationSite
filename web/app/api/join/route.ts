@@ -1,20 +1,25 @@
 import { and, eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { classes, enrollments } from "@/db/schema";
+import { apiCorsJson, apiCorsOptions } from "@/lib/cors";
+import { publicEnrollment } from "@/lib/enrollment";
 import { ensureStudent } from "@/lib/student";
+
+export function OPTIONS(request: Request) {
+  return apiCorsOptions(request);
+}
 
 export async function POST(request: Request) {
   const student = await ensureStudent();
   if (!student.ok) {
-    return NextResponse.json({ error: student.error }, { status: student.status });
+    return apiCorsJson(request, { error: student.error }, { status: student.status });
   }
 
   let body: { joinCode?: unknown };
   try {
     body = (await request.json()) as { joinCode?: unknown };
   } catch {
-    return NextResponse.json({ error: "Send JSON with a joinCode." }, { status: 400 });
+    return apiCorsJson(request, { error: "Send JSON with a joinCode." }, { status: 400 });
   }
 
   const joinCode =
@@ -22,7 +27,8 @@ export async function POST(request: Request) {
       ? body.joinCode.trim().toUpperCase()
       : "";
   if (!/^[A-Z0-9]{3}-[A-Z0-9]{4}$/.test(joinCode)) {
-    return NextResponse.json(
+    return apiCorsJson(
+      request,
       { error: "Use a class code like A4T-294G." },
       { status: 400 },
     );
@@ -33,7 +39,7 @@ export async function POST(request: Request) {
     where: eq(classes.joinCode, joinCode),
   });
   if (!klass) {
-    return NextResponse.json({ error: "No class uses that code." }, { status: 404 });
+    return apiCorsJson(request, { error: "No class uses that code." }, { status: 404 });
   }
 
   const existing = await db.query.enrollments.findFirst({
@@ -50,10 +56,5 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json({
-    classId: klass.id,
-    className: klass.name,
-    joinCode: klass.joinCode,
-    netacadCourseId: klass.netacadCourseId,
-  });
+  return apiCorsJson(request, publicEnrollment(klass));
 }

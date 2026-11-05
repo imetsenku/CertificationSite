@@ -11,6 +11,7 @@ export type Enrollment = {
 export type StoredState = {
   consented: boolean;
   enrollment: Enrollment | null;
+  enrollments: Enrollment[];
   status: HeartbeatStatus | "signed_out" | "needs_setup";
   pauseReason: EventType | null;
   lastMessage: string;
@@ -45,6 +46,11 @@ export type SessionMessage = {
 
 export type GetStateMessage = { type: "GET_STATE" };
 
+export type SelectClassMessage = {
+  type: "SELECT_CLASS";
+  classId: string;
+};
+
 export type SignOutMessage = { type: "SIGN_OUT" };
 
 export type VideoSignalMessage = {
@@ -69,6 +75,7 @@ export type ExtensionMessage =
   | JoinMessage
   | SessionMessage
   | GetStateMessage
+  | SelectClassMessage
   | SignOutMessage
   | ToastTopMessage
   | VideoSignalMessage;

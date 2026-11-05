@@ -183,6 +183,52 @@ dd {
   font-family: var(--mono);
 }
 
+.section-label {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.class-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+}
+
+.class-option:hover {
+  background: var(--surface-2);
+}
+
+.class-option[aria-pressed="true"] {
+  border-color: var(--primary);
+}
+
+.class-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.class-code {
+  color: var(--ink-subtle);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
 #clerk-mount {
   min-height: 280px;
 }

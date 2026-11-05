@@ -5,7 +5,8 @@ import {
   persistClerkCookies,
   rememberBearer,
 } from "./session";
-import type { StoredState } from "./types";
+import type { Enrollment, StoredState } from "./types";
+import { classesForPopup } from "./storage";
 
 const publishableKey = process.env.CLERK_PUBLISHABLE_KEY;
 const POPUP_URL = chrome.runtime.getURL("popup.html");
@@ -17,6 +18,9 @@ const app = document.getElementById("app") as HTMLDivElement;
 let renderGen = 0;
 let renderedUserId: string | undefined;
 let authView: "sign-in" | "sign-up" = "sign-in";
+let showJoinForm = false;
+let hydrateAttempted = false;
+let hydrateInFlight = false;
 
 /** Clerk must not assign location inside a popup. A real navigation reloads sign-in. */
 function keepNavigationInsidePopup(to: string) {
@@ -31,19 +35,47 @@ function keepNavigationInsidePopup(to: string) {
   }
 }
 
+function sendRuntimeMessage(message: object, timeoutMs = 8000) {
+  return new Promise<unknown>((resolve) => {
+    let done = false;
+    const finish = (value?: unknown) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(undefined), timeoutMs);
+    try {
+      chrome.runtime.sendMessage(message, (response) => {
+        window.clearTimeout(timer);
+        void chrome.runtime.lastError;
+        finish(response);
+      });
+    } catch {
+      window.clearTimeout(timer);
+      finish(undefined);
+    }
+  });
+}
+
 async function persistSessionForBackground() {
   await persistClerkCookies();
   const token = (await clerk.session?.getToken()) ?? undefined;
   await rememberBearer(token);
-  chrome.runtime.sendMessage({ type: "SESSION", token });
+  await sendRuntimeMessage({ type: "SESSION", token });
+}
+
+function showLoading(text: string) {
+  app.replaceChildren();
+  app.append(heading("Monitor"), p(text));
 }
 
 async function render() {
   const gen = ++renderGen;
   renderedUserId = clerk.user?.id;
-  app.replaceChildren();
 
   if (!clerk.user) {
+    hydrateAttempted = false;
+    app.replaceChildren();
     const signingUp = authView === "sign-up";
     const mount = document.createElement("div");
     mount.id = "clerk-mount";
@@ -88,24 +120,51 @@ async function render() {
     return;
   }
 
-  void persistSessionForBackground();
-  const state = await requestState();
-  if (gen !== renderGen) return;
-
   const name =
     clerk.user.firstName ??
     clerk.user.primaryEmailAddress?.emailAddress ??
     "Student";
+  const state = await requestState();
+  if (gen !== renderGen) return;
+  const classes = classesForPopup(state);
 
-  if (!state.consented || !state.enrollment) {
-    renderJoin(name, state);
+  if (classes.length === 0 && !hydrateAttempted) {
+    showLoading("Loading your classes…");
+    if (!hydrateInFlight) {
+      hydrateInFlight = true;
+      void persistSessionForBackground().finally(() => {
+        hydrateInFlight = false;
+        hydrateAttempted = true;
+        void render();
+      });
+    }
     return;
   }
 
-  renderStatus(name, state);
+  app.replaceChildren();
+  if (classes.length === 0) {
+    showJoinForm = false;
+    renderJoin(name, state, { requireConsent: true });
+    return;
+  }
+
+  renderStatus(name, state, classes);
 }
 
-function renderJoin(name: string, state: StoredState) {
+function renderJoin(
+  name: string,
+  state: StoredState,
+  options: { requireConsent: boolean },
+) {
+  app.append(
+    heading("Monitor"),
+    p(`Signed in as ${name}. Join the class your professor created.`),
+    joinForm(state, options),
+    signOutButton(),
+  );
+}
+
+function joinForm(state: StoredState, options: { requireConsent: boolean }) {
   const form = document.createElement("form");
   const code = document.createElement("input");
   code.id = "join-code";
@@ -114,21 +173,6 @@ function renderJoin(name: string, state: StoredState) {
   code.autocomplete = "off";
   code.required = true;
   code.maxLength = 8;
-
-  const consent = document.createElement("input");
-  consent.type = "checkbox";
-  consent.id = "consent";
-  consent.required = true;
-
-  const consentLabel = document.createElement("label");
-  consentLabel.htmlFor = "consent";
-  consentLabel.className = "consent";
-  consentLabel.append(
-    consent,
-    document.createTextNode(
-      " I understand this only tracks how I use NetAcad (time and focus). It does not see my password or course files.",
-    ),
-  );
 
   const error = document.createElement("p");
   error.className = "error";
@@ -139,7 +183,24 @@ function renderJoin(name: string, state: StoredState) {
   submit.className = "btn-primary";
   submit.textContent = "Join class";
 
-  form.append(label("Class code", code), consentLabel, error, submit);
+  form.append(label("Class code", code));
+  if (options.requireConsent) {
+    const consent = document.createElement("input");
+    consent.type = "checkbox";
+    consent.id = "consent";
+    consent.required = true;
+    const consentLabel = document.createElement("label");
+    consentLabel.htmlFor = "consent";
+    consentLabel.className = "consent";
+    consentLabel.append(
+      consent,
+      document.createTextNode(
+        " I understand this only tracks how I use NetAcad (time and focus). It does not see my password or course files.",
+      ),
+    );
+    form.append(consentLabel);
+  }
+  form.append(error, submit);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -157,25 +218,21 @@ function renderJoin(name: string, state: StoredState) {
             error.hidden = false;
             return;
           }
+          showJoinForm = false;
           void render();
         },
       );
     })();
   });
 
-  app.append(
-    heading("Monitor"),
-    p(`Signed in as ${name}. Join the class your professor created.`),
-    form,
-    signOutButton(),
-  );
   if (state.lastMessage && !state.enrollment) {
     error.textContent = state.lastMessage;
     error.hidden = false;
   }
+  return form;
 }
 
-function renderStatus(name: string, state: StoredState) {
+function renderStatus(name: string, state: StoredState, classes: Enrollment[]) {
   const enrollment = state.enrollment;
   const status = document.createElement("p");
   status.className = `status status-${state.status}`;
@@ -184,9 +241,10 @@ function renderStatus(name: string, state: StoredState) {
   const detail = document.createElement("p");
   detail.className = "muted";
   detail.textContent =
-    state.lastMessage || "Open your assigned NetAcad course to start time.";
+    studentFacingMessage(state.lastMessage) ||
+    "Open your assigned NetAcad course to start time.";
 
-  app.append(heading("Monitor"), p(`Hi ${name}`), status, detail);
+  app.append(heading("Monitor"), p(`Hi ${name}`), status, detail, classPicker(state, classes));
 
   if (enrollment) {
     const meta = document.createElement("dl");
@@ -199,7 +257,74 @@ function renderStatus(name: string, state: StoredState) {
     app.append(meta);
   }
 
+  if (showJoinForm) {
+    app.append(joinForm(state, { requireConsent: !state.consented }));
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn-secondary";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => {
+      showJoinForm = false;
+      void render();
+    });
+    app.append(cancel);
+  } else {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn-secondary";
+    add.textContent = "Join another class";
+    add.addEventListener("click", () => {
+      showJoinForm = true;
+      void render();
+    });
+    app.append(add);
+  }
+
   app.append(signOutButton());
+}
+
+function classPicker(state: StoredState, classes: Enrollment[]) {
+  const wrap = document.createElement("div");
+  wrap.className = "class-list";
+  const caption = document.createElement("p");
+  caption.className = "section-label";
+  caption.textContent = classes.length === 1 ? "Your class" : "Your classes";
+  wrap.append(caption);
+
+  for (const item of classes) {
+    const selected = item.classId === state.enrollment?.classId;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "class-option";
+    button.setAttribute("aria-pressed", selected ? "true" : "false");
+    const title = document.createElement("span");
+    title.className = "class-name";
+    title.textContent = item.className;
+    const code = document.createElement("span");
+    code.className = "class-code";
+    code.textContent = item.joinCode;
+    button.append(title, code);
+    button.addEventListener("click", () => {
+      if (selected) return;
+      chrome.runtime.sendMessage({ type: "SELECT_CLASS", classId: item.classId }, () => {
+        void render();
+      });
+    });
+    wrap.append(button);
+  }
+  return wrap;
+}
+
+function studentFacingMessage(text: string) {
+  if (!text) return "";
+  if (
+    /host permissions|Could not establish connection|Extension context invalidated|Failed to fetch/i.test(
+      text,
+    )
+  ) {
+    return "";
+  }
+  return text;
 }
 
 function heading(text: string) {
@@ -256,20 +381,20 @@ function labelFor(status: StoredState["status"]) {
   return "Set up";
 }
 
-function requestState(): Promise<StoredState> {
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type: "GET_STATE" }, (state: StoredState) => {
-      resolve(
-        state ?? {
-          consented: false,
-          enrollment: null,
-          status: "needs_setup",
-          pauseReason: null,
-          lastMessage: "",
-        },
-      );
-    });
-  });
+function emptyState(): StoredState {
+  return {
+    consented: false,
+    enrollment: null,
+    enrollments: [],
+    status: "needs_setup",
+    pauseReason: null,
+    lastMessage: "",
+  };
+}
+
+async function requestState(): Promise<StoredState> {
+  const state = (await sendRuntimeMessage({ type: "GET_STATE" }, 3000)) as StoredState | undefined;
+  return state?.status ? state : emptyState();
 }
 
 async function consumeTicketIfPresent() {
@@ -305,13 +430,19 @@ clerk
     }
     clerk.addListener(({ user }) => {
       const next = user?.id;
-      if (next) void persistSessionForBackground();
       if (next === renderedUserId) return;
+      if (next) void persistSessionForBackground();
       void render();
     });
     chrome.storage.onChanged.addListener((changes) => {
       if (!clerk.user) return;
-      if (!changes.enrollment && !changes.status && !changes.lastMessage && !changes.consented) {
+      if (
+        !changes.enrollment &&
+        !changes.enrollments &&
+        !changes.status &&
+        !changes.lastMessage &&
+        !changes.consented
+      ) {
         return;
       }
       void render();

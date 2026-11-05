@@ -9,6 +9,11 @@ import {
 import type { Enrollment, VideoSignalMessage } from "./types";
 
 const API_BASE_URL = process.env.API_BASE_URL.replace(/\/$/, "");
+const API_BASES = [
+  ...new Set(
+    [API_BASE_URL, "http://127.0.0.1:3000", "http://localhost:3000"].filter(Boolean),
+  ),
+];
 
 export { rememberBearer };
 
@@ -50,35 +55,47 @@ export async function getSessionToken() {
   return readBearer();
 }
 
+function isUnreachable(error: unknown) {
+  return error instanceof TypeError && /Failed to fetch|NetworkError|Load failed/i.test(error.message);
+}
+
 async function apiFetch(path: string, init: RequestInit = {}, tokenOverride?: string) {
   const token = tokenOverride ?? (await getSessionToken());
   if (!token) {
     throw new Error("Sign in with the extension first.");
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-      ...(init.headers ?? {}),
-    },
-  });
+  for (const base of API_BASES) {
+    try {
+      const response = await fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          ...(init.headers ?? {}),
+        },
+      });
 
-  const header =
-    response.headers.get("Clerk-Db-Jwt") ?? response.headers.get("Authorization");
-  if (header) await persistClerkClientJwt(header);
+      const header =
+        response.headers.get("Clerk-Db-Jwt") ?? response.headers.get("Authorization");
+      if (header) await persistClerkClientJwt(header);
 
-  const data = (await response.json().catch(() => ({}))) as {
-    error?: string;
-  };
-  if (!response.ok) {
-    if (response.status === 401) {
-      backgroundClerk = null;
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        if (response.status === 401) {
+          backgroundClerk = null;
+        }
+        throw new Error(data.error ?? `Request failed (${response.status})`);
+      }
+      return data;
+    } catch (error) {
+      if (!isUnreachable(error)) throw error;
     }
-    throw new Error(data.error ?? `Request failed (${response.status})`);
   }
-  return data;
+
+  throw new Error("Could not reach Monitor. Keep the website running, then click the NetAcad lesson tab.");
 }
 
 export async function joinClass(joinCode: string, token?: string): Promise<Enrollment> {
@@ -98,11 +115,13 @@ export async function joinClass(joinCode: string, token?: string): Promise<Enrol
   };
 }
 
-export async function fetchEnrollment() {
+export async function fetchEnrollments() {
   const data = (await apiFetch("/api/enrollment")) as {
+    enrollments?: Enrollment[];
     enrollment: Enrollment | null;
   };
-  return data.enrollment;
+  if (Array.isArray(data.enrollments)) return data.enrollments;
+  return data.enrollment ? [data.enrollment] : [];
 }
 
 export async function postHeartbeat(body: {

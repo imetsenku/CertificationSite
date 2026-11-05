@@ -107,7 +107,7 @@ function writeStatic() {
     manifest_version: 3,
     name: "Monitor",
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
-    version: "0.7.7",
+    version: "0.7.11",
     key: crx.publicKey,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
     host_permissions: [
@@ -116,8 +116,11 @@ function writeStatic() {
       "https://*.brightcove.com/*",
       "https://*.brightcove.net/*",
       "http://localhost:3000/*",
+      "http://127.0.0.1:3000/*",
       `https://${clerkHost}/*`,
+      `https://${clerkHost}/`,
       "https://*.clerk.accounts.dev/*",
+      "https://*.clerk.accounts.dev/",
     ],
     action: {
       default_title: "Monitor",

@@ -31,13 +31,17 @@ export async function persistClerkClientJwt(value?: string | null) {
 /** Copy FAPI cookies if Chrome can see them (may be empty in the popup). */
 export async function persistClerkCookies() {
   if (!clerkFrontendHost) return;
-  const url = `https://${clerkFrontendHost}`;
-  for (const name of ["__clerk_db_jwt", "__client"]) {
-    const cookie = await chrome.cookies.get({ url, name });
-    if (cookie?.value) {
-      await persistClerkClientJwt(cookie.value);
-      return;
+  const url = `https://${clerkFrontendHost}/`;
+  try {
+    for (const name of ["__clerk_db_jwt", "__client"]) {
+      const cookie = await chrome.cookies.get({ url, name });
+      if (cookie?.value) {
+        await persistClerkClientJwt(cookie.value);
+        return;
+      }
     }
+  } catch {
+    // Host permission or cookie access can fail; the stored session token is enough.
   }
 }
 

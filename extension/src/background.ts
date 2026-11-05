@@ -1,10 +1,10 @@
 import { WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
 import { VIDEO_TOAST } from "../../web/lib/video-metrics";
-import { joinClass, postHeartbeat, rememberBearer } from "./api";
+import { fetchEnrollments, joinClass, postHeartbeat, rememberBearer } from "./api";
 import { clearBearer, persistClerkCookies } from "./session";
 import { setBadge } from "./badge";
-import { getState, patchState } from "./storage";
-import type { ExtensionMessage } from "./types";
+import { getState, patchState, pickActiveEnrollment } from "./storage";
+import type { Enrollment, ExtensionMessage } from "./types";
 
 const IDLE_SECONDS = 60;
 const HEARTBEAT_SECONDS = 10;
@@ -33,9 +33,12 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === "SESSION") {
-      void persistClerkCookies();
-      void rememberBearer(message.token);
-      sendResponse({ ok: true });
+      void (async () => {
+        await persistClerkCookies();
+        await rememberBearer(message.token);
+        await hydrateEnrollments();
+        sendResponse({ ok: true });
+      })();
       return true;
     }
 
@@ -43,12 +46,7 @@ chrome.runtime.onMessage.addListener(
       void rememberBearer(message.token);
       joinClass(message.joinCode, message.token)
         .then(async (enrollment) => {
-          const state = await patchState({
-            enrollment,
-            consented: true,
-            status: "paused",
-            lastMessage: `Joined ${enrollment.className}`,
-          });
+          const state = await rememberEnrollment(enrollment);
           await setBadge("paused");
           sendResponse({ ok: true, state });
         })
@@ -61,11 +59,34 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === "SELECT_CLASS") {
+      void (async () => {
+        const current = await getState();
+        const enrollment =
+          current.enrollments.find((item) => item.classId === message.classId) ??
+          (current.enrollment?.classId === message.classId ? current.enrollment : undefined);
+        if (!enrollment) {
+          sendResponse({ ok: false, error: "That class is not on this account." });
+          return;
+        }
+        const state = await patchState({
+          enrollment,
+          consented: true,
+          status: "paused",
+          lastMessage: `Selected ${enrollment.className}`,
+        });
+        await setBadge("paused");
+        sendResponse({ ok: true, state });
+      })();
+      return true;
+    }
+
     if (message.type === "SIGN_OUT") {
       void clearBearer();
       patchState({
         consented: false,
         enrollment: null,
+        enrollments: [],
         status: "signed_out",
         pauseReason: null,
         lastMessage: "",
@@ -183,7 +204,10 @@ async function handleTick(input: {
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Heartbeat failed.";
-    await patchState({ lastMessage: message, status: "paused" });
+    await patchState({
+      lastMessage: usableLastMessage(message) || "Time is paused.",
+      status: "paused",
+    });
     await setBadge("paused");
     return { error: message };
   }
@@ -235,6 +259,43 @@ async function refreshFromActiveTab() {
     await chrome.tabs.sendMessage(tab.id, { type: "REQUEST_TICK" });
   } catch {
     // Content script not injected yet.
+  }
+}
+
+async function rememberEnrollment(enrollment: Enrollment) {
+  const current = await getState();
+  const enrollments = [
+    ...current.enrollments.filter((item) => item.classId !== enrollment.classId),
+    enrollment,
+  ];
+  return patchState({
+    enrollment,
+    enrollments,
+    consented: true,
+    status: "paused",
+    lastMessage: `Joined ${enrollment.className}`,
+  });
+}
+
+async function hydrateEnrollments() {
+  const current = await getState();
+  try {
+    const list = await fetchEnrollments();
+    const active = pickActiveEnrollment(list, current.enrollment?.classId);
+    const wasAway = current.status === "signed_out" || current.status === "needs_setup";
+    const next = await patchState({
+      enrollments: list,
+      enrollment: active,
+      consented: list.length > 0 ? true : current.consented,
+      status: active ? (wasAway ? "paused" : current.status) : "needs_setup",
+      lastMessage: active
+        ? usableLastMessage(current.lastMessage) || `Joined ${active.className}`
+        : usableLastMessage(current.lastMessage),
+    });
+    if (active && wasAway) await setBadge("paused");
+    return next;
+  } catch {
+    return current;
   }
 }
 
@@ -351,6 +412,18 @@ function netacadUrlForIngest(tabUrl: string | undefined, frameUrl: string) {
   return frameUrl;
 }
 
+function usableLastMessage(text: string) {
+  if (!text) return "";
+  if (
+    /host permissions|Could not establish connection|Extension context invalidated|Failed to fetch/i.test(
+      text,
+    )
+  ) {
+    return "";
+  }
+  return text;
+}
+
 function statusMessage(
   status: HeartbeatStatus,
   pauseReason: string | null,
@@ -360,6 +433,8 @@ function statusMessage(
   if (pauseReason === "off_site") return WARNING_TOAST.off_site;
   if (pauseReason === "idle") return "Paused — idle.";
   if (pauseReason === "tab_hidden") return "Paused — tab not visible.";
-  if (pauseReason === "window_blur") return "Paused — window not focused.";
+  if (pauseReason === "window_blur") {
+    return "Click the NetAcad lesson tab to start tracking. Time pauses while this popup is open.";
+  }
   return "Time is paused.";
 }
