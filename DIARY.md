@@ -10,7 +10,7 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 **Where we are (as of 6 Nov 2026)**
 
 - **v1 is finished.** Phases **0 through 9** passed.
-- After v1: popup **Delete** hides a class from the student. It does not unenroll. The professor still sees and tracks them. The student shows the class again by entering the class code.
+- After v1: popup **Delete** hides a class without unenrolling. Integrity stays **—** until a video starts, then recovers from later clean videos and from credited time toward the class estimated hours (+10 per 20%, max +50).
 - Next: wait until Encio asks for another feature. Update [PLAN.md](PLAN.md) before building it.
 
 ---
@@ -351,6 +351,16 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 
 ---
 
+## 6 Nov 2026 — integrity recovers from later videos and credited time
+
+**Idea.** A skip early in the course used to freeze the score: skip count only went up, and speed used the all-time max rate. Encio also wanted time on the assigned course to help, because each NetAcad class has a recommended hour count and we already refuse to credit idle / unfocused / wrong-course time.
+
+**What the score does now.** Still **—** until the first video (not 100%). Skip and speed are scored **per video**, and newer `updatedAt` rows weigh more, so a later clean watch pulls the bar up. Then we add **+10** for each **20%** of the class estimated hours the student has in credited `active_seconds` (five steps, **+50** at 100%). Time past 100% does not keep adding. `wrong_course` only counts the last 14 days.
+
+**Professor input.** Create class now requires **Recommended learning time (hours)**. Existing classes have a Save field on the roster header — set it on ITN 201 so the live student can earn the time bonus. `classes.estimated_hours` was added with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, not `drizzle-kit push --force`.
+
+**Why idle is still safe.** The bonus uses the same credited seconds as the roster Total column. AFK, hidden tab, blur, and the wrong NetAcad `id=` never add those seconds.
+
 ## Facts later sessions should not lose
 
 - Product name in the UI: **Monitor**. Repo/folder: **CertificationSite**. Vercel project: **certification-site**. GitHub: **imetsenku/CertificationSite** (private).
@@ -359,8 +369,8 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 - Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
-- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts`. Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, `last_view_id`, and `hidden_at` (added with SQL, not `drizzle-kit push --force` — that push wanted to truncate `video_progress`). Popup Delete sets `hidden_at`; it does not remove the row.
-- Dashboard: class card → `/classes/[classId]` roster → `/classes/[classId]/students/[studentId]`. Live if a heartbeat arrived within 45 seconds. Integrity is blank until a video starts. “Today” is the UTC day the session started. Encio’s classes: **ITN 201** `TNU-ZW5Z` (has the live student) and **Introduction To Networking** `UPG-E86G` (empty). `A4T-294G` belongs to the Phase5 Professor test account.
+- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts` (per-video recency + 14-day wrong-course window + time bonus). Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, `last_view_id`, and `hidden_at`. Classes store `estimated_hours` (SQL add, not `drizzle-kit push --force`). Popup Delete sets `hidden_at`; it does not remove the row.
+- Dashboard: class card → `/classes/[classId]` roster → `/classes/[classId]/students/[studentId]`. Live if a heartbeat arrived within 45 seconds. Integrity is blank until a video starts, then later clean videos and credited time toward `estimated_hours` can raise it (+10 per 20%, cap +50). “Today” is the UTC day the session started. Encio’s classes: **ITN 201** `TNU-ZW5Z` (has the live student) and **Introduction To Networking** `UPG-E86G` (empty). `A4T-294G` belongs to the Phase5 Professor test account. Set recommended hours on existing classes from the roster header.
 - Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Hide from popup: `POST /api/enrollment/leave` with `{ classId }` (does not unenroll). Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.14**. Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
 - **v1 finished 5 Nov 2026.** Phases 0–9 passed. Phase 9 was confirmed by Encio after he ran the signed-out → new class → cold extension load → skip → dashboard path himself.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.

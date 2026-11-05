@@ -87,6 +87,7 @@ export type ClassDashboard = {
   name: string;
   joinCode: string;
   netacadCourseId: string;
+  estimatedHours: number | null;
   rows: RosterRow[];
   students: Record<string, StudentDashboard>;
   liveNow: number;
@@ -193,6 +194,7 @@ export function assembleClassDashboard(input: {
   name: string;
   joinCode: string;
   netacadCourseId: string;
+  estimatedHours?: number | null;
   enrollments: DashboardEnrollment[];
   sessions: DashboardSession[];
   events: DashboardEvent[];
@@ -209,14 +211,23 @@ export function assembleClassDashboard(input: {
         .filter((row) => row.studentId === enrollment.studentId)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const videos = input.videos.filter((row) => row.studentId === enrollment.studentId);
-      const wrongCourseCount = events.filter((event) => event.type === "wrong_course").length;
+      const todaySeconds = sessions
+        .filter((session) => session.startedAt.getTime() >= dayStart)
+        .reduce((sum, session) => sum + session.activeSeconds, 0);
+      const totalSeconds = sessions.reduce((sum, session) => sum + session.activeSeconds, 0);
       const integrity = computeIntegrity({
         videos: videos.map((video) => ({
           watchPercent: video.watchPercent,
           skipCount: video.skipCount,
           maxRate: video.maxRate,
+          updatedAt: video.updatedAt,
         })),
-        wrongCourseCount,
+        wrongCourseAt: events
+          .filter((event) => event.type === "wrong_course")
+          .map((event) => event.createdAt),
+        now: input.now,
+        activeSeconds: totalSeconds,
+        estimatedHours: input.estimatedHours ?? null,
       });
       const lessonId = enrollment.lastViewId ?? latestView(events);
       const speedUpCount = events.filter((event) => event.type === "video_rate").length;
@@ -237,10 +248,8 @@ export function assembleClassDashboard(input: {
         }),
         lesson: shortId(lessonId),
         lessonTitle: lessonId,
-        todaySeconds: sessions
-          .filter((session) => session.startedAt.getTime() >= dayStart)
-          .reduce((sum, session) => sum + session.activeSeconds, 0),
-        totalSeconds: sessions.reduce((sum, session) => sum + session.activeSeconds, 0),
+        todaySeconds,
+        totalSeconds,
         skipCount: integrity.skipCount,
         speedUpCount,
         maxRate: integrity.maxRate,
@@ -306,6 +315,7 @@ export function assembleClassDashboard(input: {
     name: input.name,
     joinCode: input.joinCode,
     netacadCourseId: input.netacadCourseId,
+    estimatedHours: input.estimatedHours ?? null,
     rows,
     students,
     liveNow: rows.filter((row) => row.presence.kind === "tracking").length,

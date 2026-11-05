@@ -6,6 +6,7 @@ import { loadClassDashboard } from "@/lib/class-dashboard";
 import type { RosterRow } from "@/lib/dashboard";
 import { formatActive, formatLastSeen, formatRate } from "@/lib/presence";
 import { requireProfessor } from "@/lib/professor";
+import { EstimatedHoursForm } from "../estimated-hours-form";
 import { IntegrityMeter } from "../integrity-meter";
 import { LiveRefresh } from "../live-refresh";
 import { ProfessorShell, StudentSiteBlock } from "../professor-shell";
@@ -47,8 +48,15 @@ async function RosterContent({ params }: { params: Promise<{ classId: string }> 
             Join code <span className="mono">{dashboard.joinCode}</span>
             {" · "}
             course <span className="mono">{dashboard.netacadCourseId}</span>
+            {dashboard.estimatedHours != null ? (
+              <>
+                {" · "}
+                {dashboard.estimatedHours}h recommended
+              </>
+            ) : null}
           </p>
         </div>
+        <EstimatedHoursForm classId={dashboard.classId} hours={dashboard.estimatedHours} />
       </div>
       <div className="stats">
         <div className="stat">
@@ -69,8 +77,9 @@ async function RosterContent({ params }: { params: Promise<{ classId: string }> 
         </div>
       </div>
       <p className="integrity-note roster-note">
-        Integrity scores how a student used videos. It does not lock the NetAcad player. This
-        page refreshes about every 15 seconds.
+        Integrity scores how a student used videos, then adds credited time toward the
+        recommended hours. It does not lock the NetAcad player. This page refreshes about every
+        15 seconds.
       </p>
       {dashboard.rows.length === 0 ? (
         <p className="muted empty-note">No students have joined this class yet.</p>

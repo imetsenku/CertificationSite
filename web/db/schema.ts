@@ -33,6 +33,8 @@ export const classes = pgTable("classes", {
   joinCode: text("join_code").notNull().unique(),
   netacadCourseId: text("netacad_course_id").notNull(),
   pastedUrl: text("pasted_url"),
+  /** NetAcad recommended learning time. Null on classes created before this field. */
+  estimatedHours: integer("estimated_hours"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

@@ -41,6 +41,22 @@ export function CreateClassForm() {
           placeholder="https://www.netacad.com/launch?id=…"
         />
       </div>
+      <div className="field-group">
+        <label htmlFor="estimated-hours">Recommended learning time (hours)</label>
+        <input
+          className="field"
+          id="estimated-hours"
+          name="estimatedHours"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={400}
+          step={1}
+          required
+          placeholder="70"
+        />
+        <p className="field-hint">Use the hours NetAcad lists for this course.</p>
+      </div>
       {state.error ? <p className="form-error">{state.error}</p> : null}
       <button className="btn btn-primary" type="submit" disabled={pending}>
         {pending ? "Creating…" : "Create class"}

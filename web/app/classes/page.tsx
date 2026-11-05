@@ -52,6 +52,11 @@ async function ClassesContent() {
                 <span>
                   Course id <span className="mono">{row.netacadCourseId}</span>
                 </span>
+                <span>
+                  {row.estimatedHours != null
+                    ? `${row.estimatedHours}h recommended`
+                    : "Set recommended hours"}
+                </span>
               </div>
             </Link>
           ))}

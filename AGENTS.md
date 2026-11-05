@@ -4,7 +4,7 @@ Always-on index. Do **not** read other markdown unless the table says you need i
 
 ## Status
 
-**v1 finished** (5 Nov 2026). Phases 0–9 passed. Encio confirmed the end-to-end path. After v1 he asked for popup **Delete**: hide the class from the student, do not unenroll. When he asks for a new feature, update [PLAN.md](PLAN.md) first, then build only that feature.
+**v1 finished** (5 Nov 2026). Phases 0–9 passed. After v1: popup **Delete** hides without unenrolling; integrity recovers from later videos and from credited time toward estimated hours. When he asks for a new feature, update [PLAN.md](PLAN.md) first, then build only that feature.
 
 Read [DIARY.md](DIARY.md) at session start. After meaningful work, append what we did and why so Encio can learn from it later.
 

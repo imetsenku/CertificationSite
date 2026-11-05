@@ -118,12 +118,21 @@ async function StudentContent({
                   {row.integrity.speedHonesty} · {formatRate(row.integrity.maxRate)}
                 </strong>
               </div>
+              <div className="integrity-part">
+                <span>Time toward estimate</span>
+                <strong>
+                  {row.integrity.estimatedHours == null
+                    ? "Set hours on the class"
+                    : `+${row.integrity.timeBonus} · ${formatActive(row.integrity.activeSeconds)} / ${row.integrity.estimatedHours}h`}
+                </strong>
+              </div>
             </div>
             <p className="integrity-note">
               {row.integrity.wrongCoursePenalty > 0
-                ? `Then −${row.integrity.wrongCoursePenalty} for wrong-course events. `
+                ? `Then −${row.integrity.wrongCoursePenalty} for wrong-course events in the last 14 days. `
                 : ""}
-              Idle and last seen do not change this score.
+              Credited time (focused, not idle, on the assigned course) adds +10 per 20% of the
+              recommended hours.
             </p>
           </>
         )}

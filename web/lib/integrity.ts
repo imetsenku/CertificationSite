@@ -1,9 +1,12 @@
+import { timeTowardEstimateBonus } from "./estimated-hours";
+
 export type IntegrityBand = "solid" | "watch" | "risk";
 
 export type IntegrityVideo = {
   watchPercent: number;
   skipCount: number;
   maxRate: number;
+  updatedAt?: Date;
 };
 
 export type IntegrityResult = {
@@ -17,8 +20,13 @@ export type IntegrityResult = {
   maxRate: number | null;
   wrongCourseCount: number;
   wrongCoursePenalty: number;
+  timeBonus: number;
+  estimatedHours: number | null;
+  activeSeconds: number;
   title: string;
 };
+
+export const WRONG_COURSE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 const EMPTY: IntegrityResult = {
   score: null,
@@ -31,6 +39,9 @@ const EMPTY: IntegrityResult = {
   maxRate: null,
   wrongCourseCount: 0,
   wrongCoursePenalty: 0,
+  timeBonus: 0,
+  estimatedHours: null,
+  activeSeconds: 0,
   title: "No video started yet",
 };
 
@@ -61,26 +72,87 @@ function rateLabel(rate: number) {
   return `${text}×`;
 }
 
+function skipCleanlinessFor(skipCount: number) {
+  return Math.max(0, 100 - 12 * skipCount);
+}
+
+function weightedAverage(values: number[], weights: number[]) {
+  let valueSum = 0;
+  let weightSum = 0;
+  for (let i = 0; i < values.length; i += 1) {
+    const weight = weights[i] ?? 1;
+    valueSum += (values[i] ?? 0) * weight;
+    weightSum += weight;
+  }
+  return weightSum === 0 ? 0 : valueSum / weightSum;
+}
+
+function recencyWeights(videos: IntegrityVideo[]) {
+  const dated = videos.every((video) => video.updatedAt instanceof Date);
+  if (!dated) return videos.map(() => 1);
+  const order = videos
+    .map((video, index) => ({ index, at: video.updatedAt!.getTime() }))
+    .sort((a, b) => a.at - b.at || a.index - b.index);
+  const weights = Array.from({ length: videos.length }, () => 1);
+  order.forEach((item, rank) => {
+    weights[item.index] = rank + 1;
+  });
+  return weights;
+}
+
+export function recentWrongCourseCount(at: Date[], now: Date) {
+  const cutoff = now.getTime() - WRONG_COURSE_WINDOW_MS;
+  return at.filter((when) => when.getTime() >= cutoff).length;
+}
+
 /**
- * 0–100 score of how the student used videos on the assigned course.
- * Idle, focus, and last seen do not change it. No score until a video starts.
+ * 0–100 score of how the student used videos, plus credited time toward estimated hours.
+ * No score until a video starts.
  */
 export function computeIntegrity(input: {
   videos: IntegrityVideo[];
-  wrongCourseCount: number;
+  wrongCourseAt?: Date[];
+  wrongCourseCount?: number;
+  now?: Date;
+  activeSeconds?: number;
+  estimatedHours?: number | null;
 }): IntegrityResult {
+  const estimatedHours = input.estimatedHours ?? null;
+  const activeSeconds = Math.max(0, input.activeSeconds ?? 0);
+  const timeBonus = timeTowardEstimateBonus({ activeSeconds, estimatedHours });
+  const wrongCourseCount =
+    input.wrongCourseAt && input.now
+      ? recentWrongCourseCount(input.wrongCourseAt, input.now)
+      : Math.max(0, input.wrongCourseCount ?? 0);
+  const wrongCoursePenalty = Math.min(20, 8 * wrongCourseCount);
+
   if (input.videos.length === 0) {
-    return { ...EMPTY, wrongCourseCount: input.wrongCourseCount };
+    return {
+      ...EMPTY,
+      wrongCourseCount,
+      wrongCoursePenalty,
+      timeBonus: 0,
+      estimatedHours,
+      activeSeconds,
+    };
   }
 
-  const watchAverage =
-    input.videos.reduce((sum, video) => sum + video.watchPercent, 0) / input.videos.length;
+  const weights = recencyWeights(input.videos);
+  const watchAverage = weightedAverage(
+    input.videos.map((video) => video.watchPercent),
+    weights,
+  );
+  const skipCleanliness = weightedAverage(
+    input.videos.map((video) => skipCleanlinessFor(video.skipCount)),
+    weights,
+  );
+  const speed = weightedAverage(
+    input.videos.map((video) => speedHonesty(video.maxRate)),
+    weights,
+  );
   const skipCount = input.videos.reduce((sum, video) => sum + video.skipCount, 0);
-  const skipCleanliness = Math.max(0, 100 - 12 * skipCount);
   const maxRate = input.videos.reduce((max, video) => Math.max(max, video.maxRate), 1);
-  const speed = speedHonesty(maxRate);
-  const wrongCoursePenalty = Math.min(20, 8 * Math.max(0, input.wrongCourseCount));
-  const raw = 0.5 * watchAverage + 0.3 * skipCleanliness + 0.2 * speed - wrongCoursePenalty;
+  const raw = 0.5 * watchAverage + 0.3 * skipCleanliness + 0.2 * speed - wrongCoursePenalty + timeBonus;
   const score = Math.min(100, Math.max(0, Math.round(raw)));
   const band = integrityBand(score);
   const titleParts = [
@@ -91,18 +163,24 @@ export function computeIntegrity(input: {
   if (wrongCoursePenalty > 0) {
     titleParts.push(`wrong course −${wrongCoursePenalty}`);
   }
+  if (timeBonus > 0) {
+    titleParts.push(`time +${timeBonus}`);
+  }
 
   return {
     score,
     band,
     bandLabel: integrityBandLabel(band),
     watchAverage,
-    skipCleanliness,
+    skipCleanliness: Math.round(skipCleanliness),
     skipCount,
-    speedHonesty: speed,
+    speedHonesty: Math.round(speed),
     maxRate,
-    wrongCourseCount: input.wrongCourseCount,
+    wrongCourseCount,
     wrongCoursePenalty,
+    timeBonus,
+    estimatedHours,
+    activeSeconds,
     title: titleParts.join(" · "),
   };
 }

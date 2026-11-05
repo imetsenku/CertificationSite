@@ -1,6 +1,6 @@
 # Certification Monitor — plan
 
-Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. Encio confirmed the end-to-end path. After v1: popup **Delete** hides a class from the student without unenrolling. Update this file before changing product behavior.
+Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. Encio confirmed the end-to-end path. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and from credited time toward the class estimated hours. Update this file before changing product behavior.
 
 ## Purpose
 
@@ -106,7 +106,7 @@ Every heartbeat stores parsed `id` (course) and `view` (lesson).
 ## Professor website
 
 - Sign in / sign up
-- Class list → create class (name + paste a NetAcad launch URL) → show join code
+- Class list → create class (name + paste a NetAcad launch URL + recommended learning hours) → show join code
 - Roster: online / idle / offline, integrity bar, active time today and total, skip count, speed-up count, lowest video watch %
 - Student detail: integrity breakdown, session timeline, warnings, per-video watch %
 
@@ -115,7 +115,7 @@ Ingest API (`POST /api/events`): batched heartbeats and video events from the ex
 ## Data model
 
 - `profiles` — Clerk user id, role (`professor` | `student`), name
-- `classes` — name, professor, join code, `netacad_course_id` (launch `id=`), optional pasted URL
+- `classes` — name, professor, join code, `netacad_course_id` (launch `id=`), optional pasted URL, `estimated_hours` (NetAcad recommended learning time; required on create)
 - `enrollments` — student ↔ class. `hidden_at` is set when the student deletes the class from the popup; the row stays so the professor can still see and track them. Entering the class code clears `hidden_at`.
 - `sessions` — start/end, accumulated `active_seconds`
 - `events` — typed flags (`idle`, `tab_hidden`, `video_skip`, `video_rate`, `warning_shown`, `wrong_course`, `off_site`, …) plus small JSON metadata
@@ -125,23 +125,29 @@ Heartbeat aggregation happens on the server. Do not store every `timeupdate`.
 
 ## Integrity bar
 
-A 0–100 score of *how* the student used videos on the assigned course. It is not active time and not extension last seen.
+A 0–100 score of *how* the student used videos on the assigned course, plus a bonus for credited active time toward the class estimated hours. Show **—** until the student has started at least one video.
 
-Show **—** until the student has started at least one video. Idle, tab hidden, window blur, off-site, and uninstall do not change integrity (those already pause time or show last seen).
+Idle, tab hidden, window blur, off-site, and uninstall do not credit minutes (those already pause time or show last seen). Credited minutes can raise integrity because they already require NetAcad, matching course `id=`, a visible tab, a focused window, and not idle.
 
-Compute on the server from `video_progress` + skip/rate/`wrong_course` events:
+Compute on the server from `video_progress` + skip/rate/`wrong_course` events + session `active_seconds` + the class `estimated_hours`:
 
 | Part | Weight | Rule |
 | --- | --- | --- |
-| Watch completeness | 50% | Average `watch_percent` of videos the student started |
-| Skip cleanliness | 30% | `max(0, 100 − 12 × skip_count)` |
-| Speed honesty | 20% | 100 if max rate ≤ 1.05×; 70 if ≤ 1.25×; 40 if ≤ 1.5×; 10 if faster |
+| Watch completeness | 50% | Recency-weighted average `watch_percent` of videos the student started |
+| Skip cleanliness | 30% | Per video `max(0, 100 − 12 × skip_count)`, then the same recency-weighted average |
+| Speed honesty | 20% | Per video: 100 if max rate ≤ 1.05×; 70 if ≤ 1.25×; 40 if ≤ 1.5×; 10 if faster. Then the recency-weighted average |
 
-Then subtract 8 per `wrong_course` event (cap 20). Clamp to 0–100. Round to an integer.
+Recency: sort videos by `updatedAt` oldest → newest, weights `1, 2, …, n` so later honest watching counts more.
+
+Then subtract 8 per `wrong_course` event in the last 14 days (cap 20).
+
+Then add **+10** integrity for each **20%** of estimated hours completed with credited active time (`10 × min(5, floor(progress / 0.20))`). Five steps, **+50** at 100%. Time past 100% does not keep adding. Missing `estimated_hours` means the bonus is 0.
+
+Clamp to 0–100. Round to an integer.
 
 Bands for the bar: **80–100** Solid · **50–79** Watch · **0–49** At risk.
 
-Roster shows a compact bar + score. Student detail shows the same bar plus the three parts. Class header may show the average of students who have a score.
+Roster shows a compact bar + score. Student detail shows the same bar plus the three video parts and the time bonus. Class header may show the average of students who have a score.
 
 Do not lock students out of NetAcad based on integrity. It is a professor signal only.
 

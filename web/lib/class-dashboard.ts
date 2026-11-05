@@ -42,6 +42,7 @@ export async function loadClassDashboard(
     name: klass.name,
     joinCode: klass.joinCode,
     netacadCourseId: klass.netacadCourseId,
+    estimatedHours: klass.estimatedHours,
     now,
     enrollments: enrollmentRows.flatMap((row) => {
       if (!row.student) return [];

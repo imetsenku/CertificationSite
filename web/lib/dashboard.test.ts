@@ -199,4 +199,49 @@ describe("assembleClassDashboard", () => {
     assert.equal(dashboard.liveNow, 1);
     assert.equal(dashboard.averageIntegrity, null);
   });
+
+  it("adds 10 integrity at 20% of the class estimated hours", () => {
+    const dashboard = assembleClassDashboard({
+      classId: "class-1",
+      name: "ITN 101",
+      joinCode: "A4T-294G",
+      netacadCourseId: "course",
+      estimatedHours: 1,
+      now,
+      enrollments: [
+        {
+          studentId: "student-1",
+          name: "A",
+          lastSeenAt: null,
+          lastStatus: null,
+          lastViewId: null,
+        },
+      ],
+      sessions: [
+        {
+          id: "session-1",
+          studentId: "student-1",
+          startedAt: new Date("2026-11-05T06:00:00.000Z"),
+          activeSeconds: 720,
+        },
+      ],
+      events: [],
+      videos: [
+        {
+          studentId: "student-1",
+          videoId: "welcome",
+          durationSeconds: 120,
+          watchPercent: 71,
+          skipCount: 2,
+          maxRate: 1,
+          updatedAt: new Date("2026-11-05T06:31:00.000Z"),
+        },
+      ],
+    });
+
+    const row = dashboard.rows[0];
+    assert.equal(row?.integrity.timeBonus, 10);
+    assert.equal(row?.integrity.score, 88);
+    assert.equal(dashboard.estimatedHours, 1);
+  });
 });
