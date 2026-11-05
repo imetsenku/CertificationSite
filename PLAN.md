@@ -1,6 +1,6 @@
 # Certification Monitor — plan
 
-Status: **building**. Follow [WORKFLOW.md](WORKFLOW.md) (one phase, test gate, then the next). Update this file when product decisions change.
+Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. Encio confirmed the end-to-end path. Update this file before changing product behavior.
 
 ## Purpose
 
@@ -149,7 +149,7 @@ Active time rule: on NetAcad **and** matching course `id` **and** tab visible **
 
 ## Implementation order
 
-See [WORKFLOW.md](WORKFLOW.md) for gates. Summary:
+Done. See [WORKFLOW.md](WORKFLOW.md). Summary:
 
 1. Provision Clerk + Neon via Vercel Marketplace, then scaffold Next.js in `web/`
 2. Schema, class create/join, paste-URL → extract `id=`
@@ -160,4 +160,4 @@ See [WORKFLOW.md](WORKFLOW.md) for gates. Summary:
 
 ## Open technical risk
 
-Brightcove may live in a cross-origin iframe or a closed shadow tree. If the first `video` hook misses elements on a real lesson, add Brightcove host permissions and hook the player API from the MAIN world. This can only be settled on a live NetAcad page.
+The Brightcove hook was settled on a live ITN lesson in Phase 7 (MAIN world, shadow DOM, in-page warning, skip and speed stored). If Cisco changes the player, calibrate again on a live lesson. Do not block the player.

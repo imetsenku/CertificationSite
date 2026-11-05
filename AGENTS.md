@@ -4,9 +4,9 @@ Always-on index. Do **not** read other markdown unless the table says you need i
 
 ## Status
 
-**Building.** Follow [WORKFLOW.md](WORKFLOW.md). One phase at a time. Do not start the next phase until that phase’s **Test** gate passes. If a gate fails, stop and fix it.
+**v1 finished** (5 Nov 2026). Phases 0–9 passed. Encio confirmed the end-to-end path. Do not start a new feature until he asks. When he does, update [PLAN.md](PLAN.md) first, then build only that feature.
 
-Read [DIARY.md](DIARY.md) at session start. After each phase (or other meaningful work), append what we did and why so Encio can learn from it later.
+Read [DIARY.md](DIARY.md) at session start. After meaningful work, append what we did and why so Encio can learn from it later.
 
 ## Docs
 

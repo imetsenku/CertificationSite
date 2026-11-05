@@ -9,8 +9,9 @@ A learning log for Encio and for later coding sessions. This is **not** the prod
 
 **Where we are (as of 5 Nov 2026)**
 
-- Phases **0, 1, 2, 3, 4, 5, 6, 7, 8** passed.
-- Next: **Phase 9 — End-to-end** (cold extension load, then the flag on the dashboard).
+- **v1 is finished.** Phases **0 through 9** passed.
+- Encio confirmed Phase 9 himself: sign out, sign in, new class, cold extension load, student join, skip, flag on the dashboard.
+- Next: nothing, until Encio asks for a new feature. Update [PLAN.md](PLAN.md) before building it.
 
 ---
 
@@ -320,11 +321,21 @@ Encio asked whether we already had a database, and why the page was only plain t
 
 ---
 
-## Roadmap remaining (do not start early)
+### Phase 9 — End-to-end
 
-| Phase | What it is | Why it waits |
-| --- | --- | --- |
-| **9** | End-to-end: create class → student joins → skip video → flag on dashboard | Full path, cold extension load. The dashboard itself is in. |
+**Idea.** The pieces already worked on their own: a professor can make a class, a student can join, a skip is logged, and the roster can show it. Phase 9 asks whether that happens as one path, after the professor signs out and back in, and after the extension is loaded cold.
+
+**What happened.** The agent signed Encio out of Monitor in Chrome and reached Google’s account chooser. Google then asked for the password. The agent stopped there. Encio took the rest of the steps himself: sign in, create a new class, remove and load the extension from `extension/build`, join as the student, skip a video on the assigned NetAcad course, and check the new class roster.
+
+**Gate (passed, Encio confirmed).** He reported that the path works. The new class showed the skip flag. We did not write down a new join code; the pass is his confirmation of the workflow test.
+
+**Why v1 stops here.** The planned professor site and student extension are in. Extra ideas (CSV export, lockouts, a student website, another browser) stay out until [PLAN.md](PLAN.md) changes and Encio asks.
+
+---
+
+## After v1
+
+No build phase is waiting. When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only that.
 
 ---
 
@@ -339,4 +350,5 @@ Encio asked whether we already had a database, and why the page was only plain t
 - Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts`. Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, and `last_view_id` (added with SQL, not `drizzle-kit push --force` — that push wanted to truncate `video_progress`).
 - Dashboard: class card → `/classes/[classId]` roster → `/classes/[classId]/students/[studentId]`. Live if a heartbeat arrived within 45 seconds. Integrity is blank until a video starts. “Today” is the UTC day the session started. Encio’s classes: **ITN 201** `TNU-ZW5Z` (has the live student) and **Introduction To Networking** `UPG-E86G` (empty). `A4T-294G` belongs to the Phase5 Professor test account.
 - Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.13** (Google sign-in opens a tab, then returns to the popup). Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
+- **v1 finished 5 Nov 2026.** Phases 0–9 passed. Phase 9 was confirmed by Encio after he ran the signed-out → new class → cold extension load → skip → dashboard path himself.
 - Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.

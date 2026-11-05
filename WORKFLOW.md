@@ -2,7 +2,7 @@
 
 One phase at a time. **Do not start the next phase until the current Test gate passes.** If a gate fails, stop, fix that phase, re-test. Do not scaffold `web/` until Phase 0 passes. Do not write Clerk/Neon app code until Phase 3’s env keys are present.
 
-Current phase: **9 — End-to-end** (Phase 8 roster passed in the browser)
+**v1 complete** (5 Nov 2026). Phases 0–9 passed. Encio ran Phase 9 and confirmed it. Do not start new work until he asks for a feature and [PLAN.md](PLAN.md) is updated.
 
 ## Rules
 
@@ -70,3 +70,4 @@ Current phase: **9 — End-to-end** (Phase 8 roster passed in the browser)
 
 - Full path: professor creates class → student joins → skip a video → dashboard shows the flag.
 - **Test:** that path works on a cold load of the extension and a signed-out then signed-in professor.
+- **Passed (5 Nov 2026):** Encio ran this himself and confirmed it works.
