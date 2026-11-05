@@ -6,6 +6,7 @@ import {
   readBearer,
   rememberBearer,
 } from "./session";
+import type { AssessmentKind } from "../../web/lib/assessment";
 import type { Enrollment, VideoSignalMessage } from "./types";
 
 const API_BASE_URL = process.env.API_BASE_URL.replace(/\/$/, "");
@@ -142,6 +143,9 @@ export async function postHeartbeat(body: {
   windowFocused: boolean;
   idle: boolean;
   intervalSeconds?: number;
+  assessmentKind?: AssessmentKind | null;
+  assessmentTitle?: string | null;
+  popupOpen?: boolean;
   videoEvents?: VideoSignalMessage["videoEvents"];
   videoProgress?: VideoSignalMessage["videoProgress"];
 }) {
@@ -150,7 +154,15 @@ export async function postHeartbeat(body: {
     body: JSON.stringify(body),
   }) as Promise<{
     credited: boolean;
-    status: "tracking" | "idle" | "paused" | "warning";
+    status:
+      | "tracking"
+      | "idle"
+      | "paused"
+      | "warning"
+      | "on_quiz"
+      | "on_exam"
+      | "left_quiz"
+      | "left_exam";
     pauseReason: "wrong_course" | "off_site" | "idle" | "tab_hidden" | "window_blur" | null;
     activeSeconds: number;
   }>;

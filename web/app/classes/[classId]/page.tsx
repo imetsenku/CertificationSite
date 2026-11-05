@@ -75,11 +75,15 @@ async function RosterContent({ params }: { params: Promise<{ classId: string }> 
           <span>Skip flags today</span>
           <strong>{dashboard.skipsToday}</strong>
         </div>
+        <div className="stat">
+          <span>Quiz leaves today</span>
+          <strong>{dashboard.assessmentLeavesToday}</strong>
+        </div>
       </div>
       <p className="integrity-note roster-note">
         Integrity scores how a student used videos, then adds credited time toward the
-        recommended hours. It does not lock the NetAcad player. This page refreshes about every
-        15 seconds.
+        recommended hours. Quiz leaves are tab or window switches during a detected quiz or
+        exam. Neither locks the NetAcad player. This page refreshes about every 15 seconds.
       </p>
       {dashboard.rows.length === 0 ? (
         <p className="muted empty-note">No students have joined this class yet.</p>
@@ -97,6 +101,7 @@ async function RosterContent({ params }: { params: Promise<{ classId: string }> 
                 <th>Skips</th>
                 <th>Speed</th>
                 <th>Watch</th>
+                <th>Quiz leaves</th>
                 <th>Last seen</th>
               </tr>
             </thead>
@@ -142,7 +147,10 @@ function RosterLine({
       <td>
         <span className={statusClass}>{row.presence.label}</span>
       </td>
-      <td className="mono" title={row.lessonTitle ?? undefined}>
+      <td
+        className={row.lesson && !row.lesson.includes(" ") ? "mono" : undefined}
+        title={row.lessonTitle ?? undefined}
+      >
         {row.lesson ?? "—"}
       </td>
       <td>{formatActive(row.todaySeconds)}</td>
@@ -153,6 +161,9 @@ function RosterLine({
       </td>
       <td className={watchFlag ? "flag" : undefined}>
         {row.lowestWatch == null ? "—" : `${Math.round(row.lowestWatch)}%`}
+      </td>
+      <td className={row.assessmentLeaveCount > 0 ? "flag" : undefined}>
+        {row.assessmentLeaveCount}
       </td>
       <td>{formatLastSeen(row.presence.seenAt, now)}</td>
     </tr>

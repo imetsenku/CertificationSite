@@ -157,6 +157,12 @@ async function StudentContent({
           <span>Lowest watch</span>
           <strong>{row.lowestWatch == null ? "—" : `${Math.round(row.lowestWatch)}%`}</strong>
         </div>
+        <div className="stat">
+          <span>Quiz leaves</span>
+          <strong className={row.assessmentLeaveCount > 0 ? "flag" : undefined}>
+            {row.assessmentLeaveCount}
+          </strong>
+        </div>
       </div>
 
       <div className="split">

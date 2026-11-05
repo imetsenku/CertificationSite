@@ -1,6 +1,14 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { classes, enrollments, events, sessions, videoProgress } from "@/db/schema";
+import {
+  classes,
+  courseAssessments,
+  enrollments,
+  events,
+  sessions,
+  videoProgress,
+} from "@/db/schema";
+import { parseAssessmentKind } from "./assessment";
 import { assembleClassDashboard, type ClassDashboard } from "./dashboard";
 
 const UUID =
@@ -19,7 +27,8 @@ export async function loadClassDashboard(
   });
   if (!klass) return null;
 
-  const [enrollmentRows, sessionRows, eventRows, videoRows] = await Promise.all([
+  const [enrollmentRows, sessionRows, eventRows, videoRows, assessmentRows] =
+    await Promise.all([
     db.query.enrollments.findMany({
       // Popup Delete only sets hidden_at. The professor still sees and tracks the student.
       where: eq(enrollments.classId, classId),
@@ -35,7 +44,18 @@ export async function loadClassDashboard(
     db.query.videoProgress.findMany({
       where: eq(videoProgress.classId, classId),
     }),
+    db.query.courseAssessments.findMany({
+      where: eq(courseAssessments.netacadCourseId, klass.netacadCourseId),
+    }),
   ]);
+
+  const assessments = Object.fromEntries(
+    assessmentRows.flatMap((row) => {
+      const kind = parseAssessmentKind(row.kind);
+      if (!kind) return [];
+      return [[row.viewId, { kind, title: row.title }] as const];
+    }),
+  );
 
   return assembleClassDashboard({
     classId: klass.id,
@@ -78,5 +98,6 @@ export async function loadClassDashboard(
       maxRate: row.maxRate,
       updatedAt: row.updatedAt,
     })),
+    assessments,
   });
 }

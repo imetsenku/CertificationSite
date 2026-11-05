@@ -8,7 +8,15 @@ export type HeartbeatPayload = {
   idle: boolean;
 };
 
-export type HeartbeatStatus = "tracking" | "idle" | "paused" | "warning";
+export type HeartbeatStatus =
+  | "tracking"
+  | "idle"
+  | "paused"
+  | "warning"
+  | "on_quiz"
+  | "on_exam"
+  | "left_quiz"
+  | "left_exam";
 
 export type HeartbeatDecision = {
   courseId: string | null;

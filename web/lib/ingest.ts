@@ -1,6 +1,22 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { classes, enrollments, events, sessions, videoProgress } from "@/db/schema";
+import {
+  classes,
+  courseAssessments,
+  enrollments,
+  events,
+  sessions,
+  videoProgress,
+} from "@/db/schema";
+import {
+  ASSESSMENT_LEAVE_DEDUPE_MS,
+  ASSESSMENT_TITLE_MAX,
+  assessmentHeartbeatStatus,
+  parseAssessmentKind,
+  resolveLiveAssessmentKind,
+  shouldLogAssessmentLeave,
+  type AssessmentKind,
+} from "./assessment";
 import {
   clampHeartbeatSeconds,
   evaluateHeartbeat,
@@ -24,6 +40,9 @@ export type IngestBody = {
   windowFocused?: unknown;
   idle?: unknown;
   intervalSeconds?: unknown;
+  assessmentKind?: unknown;
+  assessmentTitle?: unknown;
+  popupOpen?: unknown;
   videoEvents?: unknown;
   videoProgress?: unknown;
 };
@@ -99,7 +118,7 @@ export async function ingestHeartbeat(
   };
 
   if (hasUrl) {
-    result = await applyHeartbeat(student, klass, body);
+    result = await applyHeartbeat(student, klass, body, enrollment.lastViewId);
   }
 
   if (hasVideo && result.courseId === klass.netacadCourseId) {
@@ -113,6 +132,7 @@ async function applyHeartbeat(
   student: StudentProfile,
   klass: typeof classes.$inferSelect,
   body: IngestBody,
+  lastViewId: string | null,
 ): Promise<IngestResult> {
   const db = getDb();
   const decision = evaluateHeartbeat(
@@ -124,6 +144,34 @@ async function applyHeartbeat(
     },
     klass.netacadCourseId,
   );
+  const popupOpen = body.popupOpen === true;
+  const clientKind = parseAssessmentKind(body.assessmentKind);
+  const lookupViewId = decision.viewId ?? lastViewId;
+  const learned = lookupViewId
+    ? await db.query.courseAssessments.findFirst({
+        where: and(
+          eq(courseAssessments.netacadCourseId, klass.netacadCourseId),
+          eq(courseAssessments.viewId, lookupViewId),
+        ),
+      })
+    : null;
+  const kind = resolveLiveAssessmentKind({
+    sent: body.assessmentKind,
+    learned: parseAssessmentKind(learned?.kind),
+  });
+  const title = assessmentTitleFrom(body.assessmentTitle, learned?.title, kind);
+
+  if (
+    clientKind &&
+    decision.viewId &&
+    decision.courseId === klass.netacadCourseId
+  ) {
+    await rememberAssessment(klass.netacadCourseId, decision.viewId, clientKind, title);
+  }
+
+  const overlay = { kind, popupOpen };
+  const status = assessmentHeartbeatStatus(decision, overlay);
+  const logLeave = shouldLogAssessmentLeave(decision, overlay);
 
   const shouldCredit = decision.credit && typeof body.intervalSeconds === "number";
   const seconds = clampHeartbeatSeconds(body.intervalSeconds);
@@ -160,6 +208,15 @@ async function applyHeartbeat(
       sessionId = inserted[0]?.id ?? null;
       activeSeconds = seconds;
     }
+  } else if (logLeave && kind) {
+    sessionId = await maybeLogAssessmentLeave({
+      studentId: student.id,
+      classId: klass.id,
+      kind,
+      title,
+      reason: decision.pauseReason,
+      viewId: lookupViewId,
+    });
   } else if (decision.pauseReason) {
     sessionId = await maybeLogPauseEvent({
       studentId: student.id,
@@ -189,7 +246,7 @@ async function applyHeartbeat(
     .update(enrollments)
     .set({
       lastSeenAt: new Date(),
-      lastStatus: decision.status,
+      lastStatus: status,
       ...(decision.viewId ? { lastViewId: decision.viewId } : {}),
     })
     .where(
@@ -198,13 +255,48 @@ async function applyHeartbeat(
 
   return {
     credited: shouldCredit,
-    status: decision.status,
+    status,
     pauseReason: decision.pauseReason,
     activeSeconds,
     sessionId,
     courseId: decision.courseId,
     viewId: decision.viewId,
   };
+}
+
+function assessmentTitleFrom(
+  raw: unknown,
+  learned: string | null | undefined,
+  kind: AssessmentKind | null,
+) {
+  const fromClient =
+    typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  const picked = fromClient || learned || (kind === "exam" ? "Exam" : kind === "quiz" ? "Quiz" : "");
+  return picked.slice(0, ASSESSMENT_TITLE_MAX);
+}
+
+async function rememberAssessment(
+  netacadCourseId: string,
+  viewId: string,
+  kind: AssessmentKind,
+  title: string,
+) {
+  const db = getDb();
+  await db
+    .insert(courseAssessments)
+    .values({
+      netacadCourseId,
+      viewId,
+      kind,
+      title: title || (kind === "exam" ? "Exam" : "Quiz"),
+    })
+    .onConflictDoUpdate({
+      target: [courseAssessments.netacadCourseId, courseAssessments.viewId],
+      set: {
+        kind,
+        title: title || (kind === "exam" ? "Exam" : "Quiz"),
+      },
+    });
 }
 
 async function applyVideo(
@@ -402,6 +494,56 @@ async function insertVideoEvent(input: {
     type: input.type,
     metadata: input.metadata,
   });
+}
+
+async function maybeLogAssessmentLeave(input: {
+  studentId: string;
+  classId: string;
+  kind: AssessmentKind;
+  title: string;
+  reason: EventType | null;
+  viewId: string | null;
+}) {
+  const db = getDb();
+  const last = await db.query.events.findFirst({
+    where: and(
+      eq(events.studentId, input.studentId),
+      eq(events.classId, input.classId),
+      eq(events.type, "assessment_leave"),
+    ),
+    orderBy: desc(events.createdAt),
+  });
+
+  if (last?.createdAt && Date.now() - last.createdAt.getTime() < ASSESSMENT_LEAVE_DEDUPE_MS) {
+    return last.sessionId;
+  }
+
+  const open = await db.query.sessions.findFirst({
+    where: and(
+      eq(sessions.studentId, input.studentId),
+      eq(sessions.classId, input.classId),
+      isNull(sessions.endedAt),
+    ),
+    orderBy: desc(sessions.startedAt),
+  });
+
+  const inserted = await db
+    .insert(events)
+    .values({
+      studentId: input.studentId,
+      classId: input.classId,
+      sessionId: open?.id,
+      type: "assessment_leave",
+      metadata: {
+        kind: input.kind,
+        title: input.title,
+        reason: input.reason,
+        viewId: input.viewId,
+      },
+    })
+    .returning();
+
+  return inserted[0]?.sessionId ?? open?.id ?? null;
 }
 
 async function maybeLogPauseEvent(input: {

@@ -109,6 +109,26 @@ export const events = pgTable(
   ],
 );
 
+export const courseAssessments = pgTable(
+  "course_assessments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    netacadCourseId: text("netacad_course_id").notNull(),
+    viewId: text("view_id").notNull(),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("course_assessments_course_view").on(
+      table.netacadCourseId,
+      table.viewId,
+    ),
+  ],
+);
+
 export const videoProgress = pgTable(
   "video_progress",
   {

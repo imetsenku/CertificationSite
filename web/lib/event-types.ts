@@ -8,6 +8,7 @@ export const EVENT_TYPES = [
   "warning_shown",
   "wrong_course",
   "off_site",
+  "assessment_leave",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];

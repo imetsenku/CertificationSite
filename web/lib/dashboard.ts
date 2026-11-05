@@ -1,3 +1,4 @@
+import { leaveReasonLabel, type AssessmentKind } from "./assessment";
 import { computeIntegrity, type IntegrityResult } from "./integrity";
 import {
   formatActive,
@@ -58,6 +59,7 @@ export type RosterRow = {
   speedUpCount: number;
   maxRate: number | null;
   lowestWatch: number | null;
+  assessmentLeaveCount: number;
 };
 
 export type TimelineEntry = {
@@ -94,6 +96,7 @@ export type ClassDashboard = {
   averageIntegrity: number | null;
   atRisk: number;
   skipsToday: number;
+  assessmentLeavesToday: number;
 };
 
 function metaString(metadata: Record<string, unknown> | null, key: string) {
@@ -167,6 +170,14 @@ export function describeEvent(type: string, metadata: Record<string, unknown> | 
         title: "Window blur",
         detail: joinDetail("Chrome was unfocused. Time stayed paused.", extra),
       };
+    case "assessment_leave": {
+      const kind = metaString(metadata, "kind");
+      const title = kind === "exam" ? "Left exam" : "Left quiz";
+      const named = metaString(metadata, "title");
+      const reason = leaveReasonLabel(metaString(metadata, "reason"));
+      const where = named ? `${reason}. ${named}.` : `${reason}.`;
+      return { title, detail: joinDetail(where, extra) };
+    }
     default:
       return { title: type, detail: extra || "Logged by the extension." };
   }
@@ -199,6 +210,7 @@ export function assembleClassDashboard(input: {
   sessions: DashboardSession[];
   events: DashboardEvent[];
   videos: DashboardVideo[];
+  assessments?: Record<string, { kind: AssessmentKind; title: string }>;
   now: Date;
 }): ClassDashboard {
   const dayStart = startOfUtcDay(input.now).getTime();
@@ -230,7 +242,11 @@ export function assembleClassDashboard(input: {
         estimatedHours: input.estimatedHours ?? null,
       });
       const lessonId = enrollment.lastViewId ?? latestView(events);
+      const learned = lessonId ? input.assessments?.[lessonId] : undefined;
       const speedUpCount = events.filter((event) => event.type === "video_rate").length;
+      const assessmentLeaveCount = events.filter(
+        (event) => event.type === "assessment_leave",
+      ).length;
       const lowestWatch =
         videos.length === 0
           ? null
@@ -246,14 +262,15 @@ export function assembleClassDashboard(input: {
           fallbackSeenAt: latestActivity(events, videos),
           now: input.now,
         }),
-        lesson: shortId(lessonId),
-        lessonTitle: lessonId,
+        lesson: learned?.title ?? shortId(lessonId),
+        lessonTitle: learned?.title ?? lessonId,
         todaySeconds,
         totalSeconds,
         skipCount: integrity.skipCount,
         speedUpCount,
         maxRate: integrity.maxRate,
         lowestWatch,
+        assessmentLeaveCount,
       };
 
       const timeline: TimelineEntry[] = [
@@ -318,11 +335,17 @@ export function assembleClassDashboard(input: {
     estimatedHours: input.estimatedHours ?? null,
     rows,
     students,
-    liveNow: rows.filter((row) => row.presence.kind === "tracking").length,
+    liveNow: rows.filter((row) =>
+      ["tracking", "on_quiz", "on_exam"].includes(row.presence.kind),
+    ).length,
     averageIntegrity,
     atRisk: rows.filter((row) => row.integrity.band === "risk").length,
     skipsToday: input.events.filter(
       (event) => event.type === "video_skip" && event.createdAt.getTime() >= dayStart,
+    ).length,
+    assessmentLeavesToday: input.events.filter(
+      (event) =>
+        event.type === "assessment_leave" && event.createdAt.getTime() >= dayStart,
     ).length,
   };
 }

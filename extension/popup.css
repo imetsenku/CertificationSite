@@ -144,7 +144,9 @@ button {
   font-weight: 600;
 }
 
-.status-tracking {
+.status-tracking,
+.status-on_quiz,
+.status-on_exam {
   color: #27a644;
 }
 
@@ -153,7 +155,9 @@ button {
   color: #e6c35c;
 }
 
-.status-warning {
+.status-warning,
+.status-left_quiz,
+.status-left_exam {
   color: #ff9c9c;
 }
 

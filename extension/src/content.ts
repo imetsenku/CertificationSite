@@ -1,3 +1,8 @@
+import {
+  assessmentTitle,
+  classifyAssessment,
+  type AssessmentKind,
+} from "../../web/lib/assessment";
 import { handlePlayerMessage, type PlayerMessage } from "./video-tracker";
 
 const TICK_MS = 10_000;
@@ -9,18 +14,89 @@ function isTopFrame() {
   return window === window.top;
 }
 
-function tick() {
-  if (!isTopFrame()) return;
+let sentPageLoad = false;
+
+function pushLessonText(el: Element | null, into: string[]) {
+  if (!el) return;
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (text && text.length <= 160 && !into.includes(text)) into.push(text);
+}
+
+function collectCurrentLesson(
+  root: ParentNode,
+  into: string[],
+  depth: number,
+  state: { foundH1: boolean },
+) {
+  if (depth > 8 || into.length >= 8) return;
+  if (!("querySelectorAll" in root)) return;
+  for (const el of Array.from(root.querySelectorAll("[aria-current='page']"))) {
+    pushLessonText(el, into);
+  }
+  if (!state.foundH1) {
+    const h1 = root.querySelector("h1");
+    if (h1) {
+      pushLessonText(h1, into);
+      state.foundH1 = true;
+    }
+  }
+  let scanned = 0;
+  for (const el of Array.from(root.querySelectorAll("*"))) {
+    if (scanned++ > 80) break;
+    if (el.shadowRoot) collectCurrentLesson(el.shadowRoot, into, depth + 1, state);
+    if (into.length >= 8) return;
+  }
+}
+
+function collectSignals() {
+  const current: string[] = [];
+  collectCurrentLesson(document, current, 0, { foundH1: false });
+  return { title: document.title, current, headings: current };
+}
+
+function assessmentPayload(): {
+  assessmentKind: AssessmentKind | null;
+  assessmentTitle: string | null;
+} {
+  const signals = collectSignals();
+  const kind = classifyAssessment(signals);
+  return {
+    assessmentKind: kind,
+    assessmentTitle: assessmentTitle(signals, kind),
+  };
+}
+
+function tick(pageLoad = false) {
+  const payload = assessmentPayload();
+  if (!isTopFrame()) {
+    if (payload.assessmentKind && payload.assessmentTitle) {
+      void chrome.runtime.sendMessage({
+        type: "ASSESSMENT_HINT",
+        assessmentKind: payload.assessmentKind,
+        assessmentTitle: payload.assessmentTitle,
+      });
+    }
+    return;
+  }
+  const load = pageLoad || !sentPageLoad;
+  sentPageLoad = true;
   void chrome.runtime.sendMessage({
     type: "NETACAD_TICK",
     url: location.href,
     tabVisible: document.visibilityState === "visible",
+    assessmentKind: payload.assessmentKind,
+    assessmentTitle: payload.assessmentTitle,
+    pageLoad: load,
   });
 }
 
-tick();
-setInterval(tick, TICK_MS);
-document.addEventListener("visibilitychange", tick);
+tick(true);
+setInterval(() => tick(false), TICK_MS);
+document.addEventListener("visibilitychange", () => tick(false));
+window.addEventListener("pageshow", () => {
+  sentPageLoad = false;
+  tick(true);
+});
 
 chrome.runtime.onMessage.addListener(
   (message: { type?: string; text?: string; idle?: boolean }) => {

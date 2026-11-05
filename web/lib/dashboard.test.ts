@@ -69,6 +69,19 @@ describe("describeEvent", () => {
     });
     assert.equal(described.detail.includes("blob:"), false);
   });
+
+  it("describes a quiz leave without naming the other site", () => {
+    const described = describeEvent("assessment_leave", {
+      kind: "quiz",
+      reason: "tab_hidden",
+      title: "1.6.2 Module Quiz - Communications in a Connected World",
+      viewId: "6daa396d-2f25-5f4e-a809-8a6bc53f3c3b",
+    });
+    assert.equal(described.title, "Left quiz");
+    assert.match(described.detail, /Tab hidden/);
+    assert.match(described.detail, /Module Quiz/);
+    assert.equal(/google|openai|chatgpt/i.test(described.detail), false);
+  });
 });
 
 describe("assembleClassDashboard", () => {
@@ -146,6 +159,8 @@ describe("assembleClassDashboard", () => {
     assert.equal(row?.lowestWatch, 10);
     assert.equal(dashboard.atRisk, 1);
     assert.equal(dashboard.skipsToday, 1);
+    assert.equal(dashboard.assessmentLeavesToday, 0);
+    assert.equal(row?.assessmentLeaveCount, 0);
     assert.equal(dashboard.averageIntegrity, row?.integrity.score);
 
     const detail = dashboard.students["student-1"];
@@ -243,5 +258,62 @@ describe("assembleClassDashboard", () => {
     assert.equal(row?.integrity.timeBonus, 10);
     assert.equal(row?.integrity.score, 88);
     assert.equal(dashboard.estimatedHours, 1);
+  });
+
+  it("shows on-quiz presence, the quiz title, and a leave count without changing integrity", () => {
+    const dashboard = assembleClassDashboard({
+      classId: "class-1",
+      name: "ITN 101",
+      joinCode: "A4T-294G",
+      netacadCourseId: "course",
+      now,
+      enrollments: [
+        {
+          studentId: "student-1",
+          name: "A",
+          lastSeenAt: new Date(now.getTime() - 5_000),
+          lastStatus: "left_quiz",
+          lastViewId: "6daa396d-2f25-5f4e-a809-8a6bc53f3c3b",
+        },
+      ],
+      sessions: [
+        {
+          id: "session-1",
+          studentId: "student-1",
+          startedAt: new Date("2026-11-05T06:00:00.000Z"),
+          activeSeconds: 20,
+        },
+      ],
+      events: [
+        {
+          id: "leave-1",
+          studentId: "student-1",
+          type: "assessment_leave",
+          metadata: {
+            kind: "quiz",
+            reason: "tab_hidden",
+            title: "1.6.2 Module Quiz",
+            viewId: "6daa396d-2f25-5f4e-a809-8a6bc53f3c3b",
+          },
+          createdAt: new Date("2026-11-05T06:40:00.000Z"),
+        },
+      ],
+      videos: [],
+      assessments: {
+        "6daa396d-2f25-5f4e-a809-8a6bc53f3c3b": {
+          kind: "quiz",
+          title: "1.6.2 Module Quiz",
+        },
+      },
+    });
+
+    const row = dashboard.rows[0];
+    assert.equal(row?.presence.kind, "left_quiz");
+    assert.equal(row?.presence.label, "Left quiz");
+    assert.equal(row?.lesson, "1.6.2 Module Quiz");
+    assert.equal(row?.assessmentLeaveCount, 1);
+    assert.equal(dashboard.assessmentLeavesToday, 1);
+    assert.equal(row?.integrity.score, null);
+    assert.ok(dashboard.students["student-1"]?.timeline.some((entry) => entry.title === "Left quiz"));
   });
 });

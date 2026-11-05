@@ -1,3 +1,4 @@
+import type { AssessmentKind } from "../../web/lib/assessment";
 import type { EventType } from "../../web/lib/event-types";
 import type { HeartbeatStatus } from "../../web/lib/heartbeat";
 
@@ -21,6 +22,15 @@ export type TickMessage = {
   type: "NETACAD_TICK";
   url: string;
   tabVisible: boolean;
+  assessmentKind?: AssessmentKind | null;
+  assessmentTitle?: string | null;
+  pageLoad?: boolean;
+};
+
+export type AssessmentHintMessage = {
+  type: "ASSESSMENT_HINT";
+  assessmentKind: AssessmentKind;
+  assessmentTitle: string;
 };
 
 export type ToastMessage = {
@@ -83,6 +93,7 @@ export type VideoSignalMessage = {
 
 export type ExtensionMessage =
   | TickMessage
+  | AssessmentHintMessage
   | JoinMessage
   | SessionMessage
   | GetStateMessage

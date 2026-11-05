@@ -4,7 +4,7 @@ Always-on index. Do **not** read other markdown unless the table says you need i
 
 ## Status
 
-**v1 finished** (5 Nov 2026). Phases 0–9 passed. After v1: popup **Delete** hides without unenrolling; integrity recovers from later videos and from credited time toward estimated hours. When he asks for a new feature, update [PLAN.md](PLAN.md) first, then build only that feature.
+**v1 finished** (5 Nov 2026). Phases 0–9 passed. After v1: popup **Delete** hides without unenrolling; integrity recovers from later videos and credited time; quiz/exam leave watch auto-detects the **current** lesson and logs tab leaves (ends after results, module change, or reload). When he asks for a new feature, update [PLAN.md](PLAN.md) first, then build only that feature.
 
 Read [DIARY.md](DIARY.md) at session start. After meaningful work, append what we did and why so Encio can learn from it later.
 
@@ -27,7 +27,7 @@ When you add a new `.md` file, add a row here. Keep this file short.
 - Track **NetAcad only** (`www.netacad.com`). No other sites, screenshots, keylogging, clipboard, NetAcad passwords, or course-content scraping.
 - Warn the student and log the event. Do not block or break the NetAcad player.
 - Credit time only if all of: on NetAcad, launch query `id=` matches the class course, tab visible, window focused, not idle.
-- Match the **course** (`id=`), not the lesson (`view=`). `view=` is timeline-only.
+- Match the **course** (`id=`) for credited time, not the lesson (`view=`). `view=` is timeline-only except quiz/exam recognition (learned `course_assessments` rows). Collect title/headings only; never scrape questions, answers, or other sites.
 - v1: Chrome Manifest V3, load-unpacked. Professor uses the website; students use the extension. Same Clerk project when implemented.
 - Honest limit: a student can use another browser or uninstall. Surface **extension last seen**.
 - Provision Clerk and Neon **before** writing app code that depends on them.

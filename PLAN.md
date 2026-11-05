@@ -1,12 +1,12 @@
 # Certification Monitor — plan
 
-Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. Encio confirmed the end-to-end path. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and from credited time toward the class estimated hours. Update this file before changing product behavior.
+Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and credited time; **quiz/exam leave watch** auto-detects module quizzes and exams, then warns and logs tab/window leaves. Update this file before changing product behavior.
 
 ## Purpose
 
 Professors need students to actually study on NetAcad, not click through or skip videos. This product is a **professor website** plus a **Chrome extension** the student runs while on the course.
 
-The extension never logs into NetAcad and never copies course files. It only records *how* the student uses the page: active time, course URL match, tab/window focus, idle, and video playback (skip, speed, watch completeness).
+The extension never logs into NetAcad and never copies course files. It only records *how* the student uses the page: active time, course URL match, tab/window focus, idle, video playback (skip, speed, watch completeness), and whether they left a quiz or exam tab.
 
 ## Locked v1 decisions
 
@@ -15,8 +15,8 @@ The extension never logs into NetAcad and never copies course files. It only rec
 - Classroom: professor creates a class; students join with a class code
 - Website: professor-only. Students only use the extension
 - Enforcement: in-page warning + dashboard log. Do not block NetAcad
-- Dashboard: video flags, total active time, live status, per-student timeline, integrity bar
-- URL check: whole **course** (`id=`), not an exact lesson URL (`view=`)
+- Dashboard: video flags, total active time, live status, per-student timeline, integrity bar, quiz/exam leave count
+- URL check: whole **course** (`id=`) for credited time, not an exact lesson URL (`view=`). `view=` is timeline-only **except** quiz/exam recognition.
 - Auth (when built): Clerk. Website signup = professor. Extension signup = student
 - Database (when built): Neon Postgres + Drizzle
 - Hosting (when built): Vercel for the website
@@ -26,8 +26,8 @@ Out of v1: Firefox/Edge stores, Chrome Web Store publish, student website, email
 ## Honest limits
 
 - A student can use another browser, a phone, or uninstall the extension. The dashboard should show **extension last seen**.
-- Warnings change behavior; they cannot make skipping impossible.
-- Video skip detection depends on NetAcad’s player (shadow DOM + Brightcove). It must be calibrated on a live course.
+- Warnings change behavior; they cannot make skipping or quiz-tab switching impossible. Chrome cannot lock a student on the quiz tab.
+- Video skip detection depends on NetAcad’s player (shadow DOM + Brightcove). Quiz/exam detection depends on page title and headings. Both must be calibrated on a live course.
 
 ## How the pieces connect
 
@@ -63,7 +63,7 @@ NetAcad does not keep one URL per course. Confirmed examples:
 | Query param | Meaning | v1 |
 | --- | --- | --- |
 | `id` | Course (stable) | Required for credited time |
-| `view` | Lesson / module page (changes) | Log on the timeline; do not require a match |
+| `view` | Lesson / module page (changes) | Timeline; also the key for a learned quiz/exam page. Never required for credited time |
 | `tab` | Usually `curriculum` | Ignore for matching |
 
 Professor pastes **any** launch URL from the assigned course. We store `id`. Students can move 1.1 → 1.2 → labs and still get credit.
@@ -74,20 +74,36 @@ Extension behavior on each heartbeat:
 - On NetAcad but different `id`, or no `id` (home/catalog) → toast that they are not on the assigned course; log `wrong_course`; pause time
 - Left NetAcad → toast that time is paused; log `off_site`
 
-Dashboard live status may show the current `view` so the professor sees which module the student is in.
+Dashboard live status may show the current `view` so the professor sees which module the student is in. When that `view=` is a learned quiz or exam, the roster shows **On quiz** / **On exam** / **Left quiz** and the short page title instead of only a truncated UUID.
 
-Optional later: allow-list of `view=` IDs for “only these modules this week.”
+Optional later: allow-list of `view=` IDs for “only these modules this week.” That is separate from quiz/exam detection.
+
+## Quiz and exam leave watch
+
+NetAcad quizzes share the course `id=` and only change `view=`. There is no `tab=quiz`. The extension auto-detects **Module Quiz** (end of module) and **Final / chapter / checkpoint / course exam** from the **current lesson** (document title, `aria-current="page"`, main `h1`) only. It does **not** scrape questions or answers, and it does **not** treat a sidebar/TOC “Module Quiz” link as the current page.
+
+Ignore practice pages: **Check Your Understanding**, Packet Tracer, labs. After the student submits, results/review copy (`quiz results`, `your score`, `review answers`, `submitted`) means they are **no longer on the quiz**.
+
+While on a detected assessment, tab visible, window focused, not idle: status **On quiz** / **On exam**. Time still credits (they are on the assigned course).
+
+Quiz/exam **ends** when the current lesson is no longer a quiz: results page, `view=` change to another module, or a full page reload that re-classifies. A `view=` change while still focused is **not** an `assessment_leave`. Opening the Monitor popup is **not** a leave.
+
+A **leave** is tab hidden, Chrome unfocused, left NetAcad, or a different course `id=` *while still on the quiz/exam lesson*. Each leave is `assessment_leave` plus an in-page toast (“You left this quiz — this was logged for your instructor”). Idle (thinking) is **not** a leave.
+
+Do not record the other site. Do not drop integrity. Roster shows a **Quiz leaves** count; the student timeline lists each leave. Chrome cannot stop a phone or another browser.
+
+The server stores learned pages in `course_assessments` (`netacad_course_id` + `view_id` + kind + short title) so an older extension that omits the flag can still match. An explicit `assessmentKind: null` from the current client **wins** — do not keep them on quiz from a learned row. Only learn a `view=` from that same view’s own classification.
 
 ## Student extension
 
-Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. **Delete** on a class only hides it from that popup. The professor roster, time, and video flags stay. Typing the same class code shows it again. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
+Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning / on quiz / left quiz). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. **Delete** on a class only hides it from that popup. The professor roster, time, and video flags stay. Typing the same class code shows it again. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
 
 Background service worker:
 
 - Heartbeat about every 10 seconds while a NetAcad tab exists
 - `chrome.idle` (~60 seconds) so AFK does not count
 - Tab hidden or window unfocused → pause time; log `tab_hidden` / `window_blur`
-- Badge: green = tracking, yellow = idle/unfocused, red = warning
+- Badge: green = tracking or on quiz/exam, yellow = idle/unfocused, red = warning or left quiz
 
 Content scripts on `https://www.netacad.com/*` and Brightcove player hosts (`all_frames: true`):
 
@@ -98,6 +114,7 @@ Content scripts on `https://www.netacad.com/*` and Brightcove player hosts (`all
 - Speed-up: `playbackRate` above 1x
 - Watch %: merge played ranges only while visible, not idle, and at ~1x
 - In-page toast, e.g. “Skipped ahead — this was logged for your instructor”
+- Current-lesson title / `aria-current` / main `h1` only (not question text, not every sidebar heading) so the background can classify quiz vs exam vs lesson. Reload and `view=` change drop leftover iframe hints.
 
 Never capture screenshots, keystrokes, clipboard contents, or NetAcad credentials.
 
@@ -107,8 +124,8 @@ Every heartbeat stores parsed `id` (course) and `view` (lesson).
 
 - Sign in / sign up
 - Class list → create class (name + paste a NetAcad launch URL + recommended learning hours) → show join code
-- Roster: online / idle / offline, integrity bar, active time today and total, skip count, speed-up count, lowest video watch %
-- Student detail: integrity breakdown, session timeline, warnings, per-video watch %
+- Roster: online / idle / on quiz / left quiz / offline, integrity bar, active time today and total, skip count, speed-up count, lowest video watch %, quiz/exam leave count
+- Student detail: integrity breakdown, session timeline (including left quiz/exam), warnings, per-video watch %
 
 Ingest API (`POST /api/events`): batched heartbeats and video events from the extension. Credit minutes only when host is NetAcad and `id=` matches the class. Other NetAcad pages are stored as `wrong_course` / off-task and do not add minutes.
 
@@ -118,8 +135,9 @@ Ingest API (`POST /api/events`): batched heartbeats and video events from the ex
 - `classes` — name, professor, join code, `netacad_course_id` (launch `id=`), optional pasted URL, `estimated_hours` (NetAcad recommended learning time; required on create)
 - `enrollments` — student ↔ class. `hidden_at` is set when the student deletes the class from the popup; the row stays so the professor can still see and track them. Entering the class code clears `hidden_at`.
 - `sessions` — start/end, accumulated `active_seconds`
-- `events` — typed flags (`idle`, `tab_hidden`, `video_skip`, `video_rate`, `warning_shown`, `wrong_course`, `off_site`, …) plus small JSON metadata
+- `events` — typed flags (`idle`, `tab_hidden`, `video_skip`, `video_rate`, `warning_shown`, `wrong_course`, `off_site`, `assessment_leave`, …) plus small JSON metadata
 - `video_progress` — per student + video id: duration, watched ranges, `watch_percent`, skip count, max rate
+- `course_assessments` — learned quiz/exam pages: NetAcad course `id=`, lesson `view=`, kind (`quiz` | `exam`), short title. No question text.
 
 Heartbeat aggregation happens on the server. Do not store every `timeupdate`.
 
@@ -167,3 +185,5 @@ Done. See [WORKFLOW.md](WORKFLOW.md). Summary:
 ## Open technical risk
 
 The Brightcove hook was settled on a live ITN lesson in Phase 7 (MAIN world, shadow DOM, in-page warning, skip and speed stored). If Cisco changes the player, calibrate again on a live lesson. Do not block the player.
+
+Quiz/exam classification uses the current lesson (title, `aria-current`, main `h1`) on a live ITN quiz. If Cisco changes those labels, calibrate `classifyAssessment` again. Do not scrape questions or block the quiz. Sidebar leftovers and results pages must not keep **On quiz**.

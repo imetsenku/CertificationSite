@@ -1,4 +1,12 @@
-import { WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
+import {
+  ASSESSMENT_TOAST,
+  parseAssessmentKind,
+  shouldDropStaleAssessment,
+  shouldLogAssessmentLeave,
+  type AssessmentKind,
+} from "../../web/lib/assessment";
+import { evaluateHeartbeat, WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
+import { parseNetacadCourseId } from "../../web/lib/netacad-url";
 import { VIDEO_TOAST } from "../../web/lib/video-metrics";
 import { fetchEnrollments, joinClass, leaveClass, postHeartbeat, rememberBearer } from "./api";
 import { clearBearer, persistClerkCookies } from "./session";
@@ -11,6 +19,11 @@ const HEARTBEAT_SECONDS = 10;
 
 let lastTickAt = 0;
 let lastWarning: "wrong_course" | "off_site" | null = null;
+let lastAssessmentKind: AssessmentKind | null = null;
+let lastAssessmentTitle: string | null = null;
+let lastAssessmentToastAt = 0;
+let lastTickViewId: string | null = null;
+let assessmentHint: { kind: AssessmentKind; title: string; at: number } | null = null;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.idle.setDetectionInterval(IDLE_SECONDS);
@@ -150,12 +163,24 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === "ASSESSMENT_HINT") {
+      assessmentHint = {
+        kind: message.assessmentKind,
+        title: message.assessmentTitle,
+        at: Date.now(),
+      };
+      return false;
+    }
+
     if (message.type === "NETACAD_TICK") {
       void handleTick({
         url: message.url,
         tabVisible: message.tabVisible,
         windowId: sender.tab?.windowId,
         tabId: sender.tab?.id,
+        assessmentKind: message.assessmentKind,
+        assessmentTitle: message.assessmentTitle,
+        pageLoad: message.pageLoad,
       }).then(sendResponse);
       return true;
     }
@@ -209,6 +234,9 @@ async function handleTick(input: {
   tabVisible: boolean;
   windowId?: number;
   tabId?: number;
+  assessmentKind?: AssessmentKind | null;
+  assessmentTitle?: string | null;
+  pageLoad?: boolean;
 }) {
   lastTickAt = Date.now();
   const state = await getState();
@@ -228,6 +256,53 @@ async function handleTick(input: {
       windowFocused = false;
     }
   }
+  const popupOpen = await isMonitorPopupOpen();
+  const parsed = parseNetacadCourseId(input.url);
+  const nextViewId = parsed.ok ? parsed.viewId : null;
+  if (
+    shouldDropStaleAssessment({
+      previousViewId: lastTickViewId,
+      nextViewId,
+      pageLoad: input.pageLoad === true,
+    })
+  ) {
+    assessmentHint = null;
+    lastAssessmentKind = null;
+    lastAssessmentTitle = null;
+  }
+  if (nextViewId) lastTickViewId = nextViewId;
+
+  const assessmentKind = parseAssessmentKind(input.assessmentKind);
+  const assessmentTitle = input.assessmentTitle ?? null;
+  if (assessmentKind == null) {
+    assessmentHint = null;
+  }
+
+  const decision = evaluateHeartbeat(
+    {
+      url: input.url,
+      tabVisible: input.tabVisible,
+      windowFocused,
+      idle,
+    },
+    state.enrollment.netacadCourseId,
+  );
+  if (assessmentKind) {
+    lastAssessmentKind = assessmentKind;
+    lastAssessmentTitle = assessmentTitle;
+  } else if (decision.status === "tracking" || input.pageLoad) {
+    lastAssessmentKind = null;
+    lastAssessmentTitle = null;
+  }
+  const kindForLeave = assessmentKind ?? lastAssessmentKind;
+  if (
+    shouldLogAssessmentLeave(decision, { kind: kindForLeave, popupOpen }) &&
+    kindForLeave
+  ) {
+    await toastAssessmentLeave(input.tabId, kindForLeave);
+  } else if (kindForLeave && (decision.status === "tracking" || decision.pauseReason === "idle")) {
+    lastAssessmentToastAt = 0;
+  }
 
   try {
     const result = await postHeartbeat({
@@ -237,6 +312,9 @@ async function handleTick(input: {
       windowFocused,
       idle,
       intervalSeconds: HEARTBEAT_SECONDS,
+      assessmentKind,
+      assessmentTitle,
+      popupOpen,
     });
 
     await patchState({
@@ -271,6 +349,9 @@ async function postOffSite() {
   if (state.pauseReason === "off_site") return;
 
   try {
+    if (lastAssessmentKind) {
+      await toastAssessmentLeave(undefined, lastAssessmentKind);
+    }
     const result = await postHeartbeat({
       classId: state.enrollment.classId,
       url: "https://example.com/",
@@ -278,6 +359,9 @@ async function postOffSite() {
       windowFocused: true,
       idle: false,
       intervalSeconds: HEARTBEAT_SECONDS,
+      assessmentKind: lastAssessmentKind,
+      assessmentTitle: lastAssessmentTitle,
+      popupOpen: false,
     });
     await patchState({
       status: result.status,
@@ -350,6 +434,10 @@ async function maybeToast(
   status: HeartbeatStatus,
   pauseReason: "wrong_course" | "off_site" | "idle" | "tab_hidden" | "window_blur" | null,
 ) {
+  if (status === "left_quiz" || status === "left_exam") {
+    lastWarning = null;
+    return;
+  }
   if (status !== "warning") {
     lastWarning = null;
     return;
@@ -470,11 +558,43 @@ function usableLastMessage(text: string) {
   return text;
 }
 
+async function isMonitorPopupOpen() {
+  try {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: [chrome.runtime.ContextType.POPUP],
+    });
+    return contexts.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function toastAssessmentLeave(
+  tabId: number | undefined,
+  kind: AssessmentKind,
+) {
+  if (Date.now() - lastAssessmentToastAt < 2000) return;
+  lastAssessmentToastAt = Date.now();
+  const text = ASSESSMENT_TOAST[kind];
+  if (typeof tabId === "number") {
+    await toastTopFrame(tabId, text);
+    return;
+  }
+  const tabs = await chrome.tabs.query({ url: "https://www.netacad.com/*" });
+  for (const tab of tabs) {
+    await toastTopFrame(tab.id, text);
+  }
+}
+
 function statusMessage(
   status: HeartbeatStatus,
   pauseReason: string | null,
 ) {
   if (status === "tracking") return "Tracking assigned NetAcad course.";
+  if (status === "on_quiz") return "On quiz — stay on this tab.";
+  if (status === "on_exam") return "On exam — stay on this tab.";
+  if (status === "left_quiz") return "Left quiz — logged.";
+  if (status === "left_exam") return "Left exam — logged.";
   if (pauseReason === "wrong_course") return WARNING_TOAST.wrong_course;
   if (pauseReason === "off_site") return WARNING_TOAST.off_site;
   if (pauseReason === "idle") return "Paused — idle.";

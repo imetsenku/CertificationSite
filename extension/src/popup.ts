@@ -409,6 +409,10 @@ function signOutButton() {
 
 function labelFor(status: StoredState["status"]) {
   if (status === "tracking") return "Tracking";
+  if (status === "on_quiz") return "On quiz";
+  if (status === "on_exam") return "On exam";
+  if (status === "left_quiz") return "Left quiz";
+  if (status === "left_exam") return "Left exam";
   if (status === "idle") return "Idle";
   if (status === "warning") return "Warning";
   if (status === "paused") return "Paused";

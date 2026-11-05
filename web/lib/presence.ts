@@ -1,6 +1,15 @@
 export const PRESENCE_WINDOW_MS = 45_000;
 
-export type PresenceKind = "tracking" | "idle" | "paused" | "warning" | "offline";
+export type PresenceKind =
+  | "tracking"
+  | "idle"
+  | "paused"
+  | "warning"
+  | "on_quiz"
+  | "on_exam"
+  | "left_quiz"
+  | "left_exam"
+  | "offline";
 
 export type Presence = {
   kind: PresenceKind;
@@ -99,6 +108,14 @@ export function resolvePresence(input: {
       return { kind: "paused", label: "Paused", seenAt };
     case "warning":
       return { kind: "warning", label: "Warning", seenAt };
+    case "on_quiz":
+      return { kind: "on_quiz", label: "On quiz", seenAt };
+    case "on_exam":
+      return { kind: "on_exam", label: "On exam", seenAt };
+    case "left_quiz":
+      return { kind: "left_quiz", label: "Left quiz", seenAt };
+    case "left_exam":
+      return { kind: "left_exam", label: "Left exam", seenAt };
     default:
       return { kind: "offline", label: "Offline", seenAt };
   }

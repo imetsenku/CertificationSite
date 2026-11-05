@@ -541,8 +541,15 @@ tbody tr:hover {
   background: var(--idle);
 }
 
-.status.warning::before {
+.status.warning::before,
+.status.left_quiz::before,
+.status.left_exam::before {
   background: var(--warning);
+}
+
+.status.on_quiz::before,
+.status.on_exam::before {
+  background: var(--success);
 }
 
 .flag {

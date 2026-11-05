@@ -361,16 +361,46 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 
 **Why idle is still safe.** The bonus uses the same credited seconds as the roster Total column. AFK, hidden tab, blur, and the wrong NetAcad `id=` never add those seconds.
 
+---
+
+## 6 Nov 2026 — quiz and exam leave watch
+
+**Idea.** Encio does not want students searching Google or AI during a NetAcad module quiz or the final exam. Chrome cannot lock a tab or see a phone. What we can do is auto-detect those pages and log every tab/window leave for the professor, with an in-page toast. Same warn-and-log rule as skip/speed. Integrity does not change.
+
+**Why headings, not the URL.** A quiz launch URL uses the same course `id=` and an opaque `view=` (Encio’s sample: `view=6daa396d-2f25-5f4e-a809-8a6bc53f3c3b`). There is no `tab=quiz`. `classifyAssessment` in `web/lib/assessment.ts` reads title and headings only (never question text). Module Quiz → quiz. Final / chapter / checkpoint / course exam → exam. Check Your Understanding, Packet Tracer, and labs are ignored.
+
+**What a leave is.** Tab hidden, Chrome unfocused, left NetAcad, or a different course. Idle (thinking) is not a leave. The Monitor popup is not a leave. Walking to the next module while still focused is not a leave. We do not store the other site.
+
+**Learned pages.** The first honest detection upserts `course_assessments` (NetAcad course `id=` + `view=` + kind + short title) with `CREATE TABLE IF NOT EXISTS`, not `drizzle-kit push --force`. Later heartbeats on that `view=` are treated as assessments even if a client omits the flag.
+
+**Dashboard.** Roster status **On quiz** / **On exam** / **Left quiz**. New **Quiz leaves** column and “Quiz leaves today” stat. Student timeline: “Left quiz” / “Left exam” with the reason (tab hidden, Chrome unfocused, …). Time still credits while they stay on the quiz tab focused.
+
+**Extension 0.7.15.** Reload unpacked `extension/build`. Toast immediately on leave. Badge stays green on the quiz, red after they leave.
+
+**Tests.** `npm test` in `web/`: 72 passed, including classifier, leave overlay, and roster leave count. Live NetAcad tab-switch still needs Encio: reload 0.7.15, open the quiz URL, switch tabs, confirm toast + Left quiz on ITN 201.
+
+---
+
+## 6 Nov 2026 — unstick quiz after submit / next module
+
+**Idea.** Detection was sticky: after answering a quiz, and even after opening another module, Monitor still said **On quiz**. Encio suggested a page refresh to reset. Refresh helps a leftover iframe, but NetAcad is a SPA — clicking the next module often does not reload — and the service worker plus learned `view=` rows survive a refresh.
+
+**Why it stuck.** Three independent leaks: (1) any `h1`/`h2`/`h3` counted, so a sidebar **Module Quiz** kept matching on later lessons; (2) an iframe hint lasted 30s across `view=` changes; (3) ingest did `clientKind ?? learned`, so sending `null` still fell through to a stored quiz row, and a wrongly classified later module got upserted as a quiz too.
+
+**What we changed.** Classify only the current lesson (title, `aria-current="page"`, main `h1`). Results/review copy (`your score`, `quiz results`, `review answers`) returns not-a-quiz. `view=` change and `pageshow` drop leftover hint/kind. Explicit `assessmentKind: null` beats `course_assessments`. We only learn a `view=` from that same view’s own classification.
+
+**Extension 0.7.16.** Reload unpacked `extension/build`. Finish a quiz → Tracking (or the next lesson), not On quiz. Open the next module without refreshing → still not On quiz. Refresh on a real quiz → still On quiz.
+
 ## Facts later sessions should not lose
 
 - Product name in the UI: **Monitor**. Repo/folder: **CertificationSite**. Vercel project: **certification-site**. GitHub: **imetsenku/CertificationSite** (private).
 - Vercel user/team: `enciojustincarln-3396` (hobby).
 - Website code lives in `web/`. Extension lives in `extension/` (source in `src/`, load unpacked from `build/` after `npm run build`). Unpacked ID: `jjdkeghdadhdjjkgheajdlpnpcpbdjgg`.
-- Track NetAcad only. Credit time on course `id=`, not lesson `view=`. Warn/log, never block the player.
+- Track NetAcad only. Credit time on course `id=`. `view=` is timeline-only except quiz/exam recognition. Warn/log, never block the player or quiz. Current-lesson title / `aria-current` / main `h1` only — never scrape questions, sidebar leftovers, or other sites. Quiz ends on results, `view=` change, or reload.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
 - `web/.env.local` is local-only. After Phase 3 it contains `DATABASE_URL`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, plus Clerk sign-in/up URLs. Check **names only**; never print values.
-- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Integrity: `web/lib/integrity.ts` (per-video recency + 14-day wrong-course window + time bonus). Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, `last_view_id`, and `hidden_at`. Classes store `estimated_hours` (SQL add, not `drizzle-kit push --force`). Popup Delete sets `hidden_at`; it does not remove the row.
+- Schema: `web/db/schema.ts`. Client: `web/db/index.ts` (`getDb()`). URL parse: `web/lib/netacad-url.ts`. Credit rule: `web/lib/heartbeat.ts`. Quiz/exam: `web/lib/assessment.ts`. Integrity: `web/lib/integrity.ts` (per-video recency + 14-day wrong-course window + time bonus; quiz leaves do not change it). Roster: `web/lib/dashboard.ts`. Enrollments also store `last_seen_at`, `last_status`, `last_view_id`, and `hidden_at`. Classes store `estimated_hours`. `course_assessments` stores learned quiz/exam `view=` rows (SQL `CREATE TABLE IF NOT EXISTS`, not `drizzle-kit push --force`). Popup Delete sets `hidden_at`; it does not remove the row.
 - Dashboard: class card → `/classes/[classId]` roster → `/classes/[classId]/students/[studentId]`. Live if a heartbeat arrived within 45 seconds. Integrity is blank until a video starts, then later clean videos and credited time toward `estimated_hours` can raise it (+10 per 20%, cap +50). “Today” is the UTC day the session started. Encio’s classes: **ITN 201** `TNU-ZW5Z` (has the live student) and **Introduction To Networking** `UPG-E86G` (empty). `A4T-294G` belongs to the Phase5 Professor test account. Set recommended hours on existing classes from the roster header.
-- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Hide from popup: `POST /api/enrollment/leave` with `{ classId }` (does not unenroll). Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Extension version **0.7.14**. Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
+- Ingest: `POST /api/events` (Bearer Clerk session). Join: `POST /api/join` with `{ joinCode }`. Hide from popup: `POST /api/enrollment/leave` with `{ classId }` (does not unenroll). Phase 5 class join code **A4T-294G**. Live student: `ironfist1224@gmail.com`. Earlier gate student: `phase6.student@example.com`. Video ingest: `videoEvents` / `videoProgress`; skip >= 5s including skip-to-end; honest speed 1.05×. Assessment ingest: `assessmentKind` / `assessmentTitle` / `popupOpen`; explicit `null` beats learned `course_assessments`; event `assessment_leave` (15s dedupe). Extension version **0.7.16**. Phase 7 live check passed. Clerk Marketplace app is unclaimed — open from Vercel, not a empty dashboard.clerk.com list. Device Intelligence must stay off for extension signup.
 - **v1 finished 5 Nov 2026.** Phases 0–9 passed. Phase 9 was confirmed by Encio after he ran the signed-out → new class → cold extension load → skip → dashboard path himself.
-- Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists, a student website, extra browsers.
+- Out of v1 unless PLAN.md changes: CSV export, required-minute lockouts, `view=` allow-lists (weekly module pinning), a student website, extra browsers. Quiz/exam leave watch is in.
