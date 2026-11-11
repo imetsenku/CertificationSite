@@ -1,4 +1,5 @@
 import { createClerkClient } from "@clerk/chrome-extension/client";
+import { PRODUCT_NAME } from "../../web/lib/brand";
 import { clerkAppearance } from "../../web/lib/clerk-appearance";
 import {
   captureClerkClientJwtFromFetch,
@@ -68,7 +69,7 @@ async function persistSessionForBackground() {
 
 function showLoading(text: string) {
   app.replaceChildren();
-  app.append(heading("Monitor"), p(text));
+  app.append(heading(PRODUCT_NAME), p(text));
 }
 
 async function render() {
@@ -92,7 +93,7 @@ async function render() {
       void render();
     });
     app.append(
-      heading("Monitor"),
+      heading(PRODUCT_NAME),
       p(
         signingUp
           ? "Create a student account. Use an email that is not your professor login."
@@ -160,7 +161,7 @@ function renderJoin(
   options: { requireConsent: boolean },
 ) {
   app.append(
-    heading("Monitor"),
+    heading(PRODUCT_NAME),
     p(`Signed in as ${name}. Join the class your professor created.`),
     joinForm(state, options),
     signOutButton(),
@@ -247,7 +248,7 @@ function renderStatus(name: string, state: StoredState, classes: Enrollment[]) {
     studentFacingMessage(state.lastMessage) ||
     "Open your assigned NetAcad course to start time.";
 
-  app.append(heading("Monitor"), p(`Hi ${name}`), status, detail, classPicker(state, classes));
+  app.append(heading(PRODUCT_NAME), p(`Hi ${name}`), status, detail, classPicker(state, classes));
 
   if (enrollment) {
     const meta = document.createElement("dl");
@@ -445,7 +446,7 @@ function googleButton() {
     const note = document.createElement("p");
     note.className = "muted";
     note.textContent =
-      "Finish Google in the new tab. This popup will close. Open Monitor again when that tab says you are signed in.";
+      `Finish Google in the new tab. This popup will close. Open ${PRODUCT_NAME} again when that tab says you are signed in.`;
     button.replaceWith(note);
   });
   return button;

@@ -7,6 +7,7 @@ import {
   rememberBearer,
 } from "./session";
 import type { AssessmentKind } from "../../web/lib/assessment";
+import { PRODUCT_NAME } from "../../web/lib/brand";
 import type { Enrollment, VideoSignalMessage } from "./types";
 
 const API_BASE_URL = process.env.API_BASE_URL.replace(/\/$/, "");
@@ -96,7 +97,9 @@ async function apiFetch(path: string, init: RequestInit = {}, tokenOverride?: st
     }
   }
 
-  throw new Error("Could not reach Monitor. Keep the website running, then click the NetAcad lesson tab.");
+  throw new Error(
+    `Could not reach ${PRODUCT_NAME}. Keep the website running, then click the NetAcad lesson tab.`,
+  );
 }
 
 export async function joinClass(joinCode: string, token?: string): Promise<Enrollment> {

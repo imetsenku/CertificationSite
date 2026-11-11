@@ -48,6 +48,13 @@ if (!publishableKey) {
 const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:3000";
 const clerkHost = clerkFrontendHost(publishableKey);
 const crx = loadOrCreateCrxKey();
+const productNameMatch = readFileSync(join(root, "..", "web", "lib", "brand.ts"), "utf8").match(
+  /PRODUCT_NAME = "([^"]+)"/,
+);
+if (!productNameMatch) {
+  throw new Error("PRODUCT_NAME missing from web/lib/brand.ts");
+}
+const productName = productNameMatch[1];
 
 const define = {
   "process.env.CLERK_PUBLISHABLE_KEY": JSON.stringify(publishableKey),
@@ -102,13 +109,24 @@ function writeStatic() {
   mkdirSync(join(root, "build"), { recursive: true });
   cpSync(join(root, "popup.html"), join(root, "build/popup.html"));
   cpSync(join(root, "popup.css"), join(root, "build/popup.css"));
+  mkdirSync(join(root, "build", "icons"), { recursive: true });
+  for (const size of [16, 48, 128]) {
+    cpSync(join(root, "icons", `icon${size}.png`), join(root, "build", "icons", `icon${size}.png`));
+  }
+
+  const iconPaths = {
+    16: "icons/icon16.png",
+    48: "icons/icon48.png",
+    128: "icons/icon128.png",
+  };
 
   const manifest = {
     manifest_version: 3,
-    name: "Monitor",
+    name: productName,
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
     version: "0.7.16",
     key: crx.publicKey,
+    icons: iconPaths,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
     host_permissions: [
       "https://www.netacad.com/*",
@@ -123,8 +141,9 @@ function writeStatic() {
       "https://*.clerk.accounts.dev/",
     ],
     action: {
-      default_title: "Monitor",
+      default_title: productName,
       default_popup: "popup.html",
+      default_icon: iconPaths,
     },
     externally_connectable: {
       matches: ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],

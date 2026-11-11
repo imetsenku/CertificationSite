@@ -2,6 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { EXTENSION_ORIGIN } from "@/lib/extension-origin";
 
 const EXTENSION_ID = EXTENSION_ORIGIN.replace("chrome-extension://", "");
@@ -35,13 +36,15 @@ export function HandOffToExtension() {
       };
       if (cancelled) return;
       if (!response.ok || !data.ticket) {
-        setMessage(data.error ?? "Could not hand this sign-in to Monitor.");
+        setMessage(data.error ?? `Could not hand this sign-in to ${PRODUCT_NAME}.`);
         return;
       }
 
       const runtime = (globalThis as { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime;
       if (!runtime?.sendMessage) {
-        setMessage("Open this page in the Chrome window where Monitor is installed.");
+        setMessage(
+          `Open this page in the Chrome window where ${PRODUCT_NAME} is installed.`,
+        );
         return;
       }
 
@@ -53,8 +56,8 @@ export function HandOffToExtension() {
           const error = runtime.lastError?.message;
           setMessage(
             error
-              ? "Reload Monitor on chrome://extensions, then click Continue with Google again."
-              : "Signed in. Close this tab and open the Monitor popup.",
+              ? `Reload ${PRODUCT_NAME} on chrome://extensions, then click Continue with Google again.`
+              : `Signed in. Close this tab and open the ${PRODUCT_NAME} popup.`,
           );
         },
       );

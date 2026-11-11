@@ -1,10 +1,10 @@
-# Certification Monitor — plan
+# CertiSafe — plan
 
-Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and credited time; **quiz/exam leave watch** auto-detects module quizzes and exams, then warns and logs tab/window leaves. Update this file before changing product behavior.
+Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and credited time; **quiz/exam leave watch** auto-detects module quizzes and exams, then warns and logs tab/window leaves. UI name is **CertiSafe** (the upside-down V mark is the Chrome extension icon). Update this file before changing product behavior.
 
 ## Purpose
 
-Professors need students to actually study on NetAcad, not click through or skip videos. This product is a **professor website** plus a **Chrome extension** the student runs while on the course.
+Professors need students to actually study on NetAcad, not click through or skip videos. **CertiSafe** is a **professor website** plus a **Chrome extension** the student runs while on the course.
 
 The extension never logs into NetAcad and never copies course files. It only records *how* the student uses the page: active time, course URL match, tab/window focus, idle, video playback (skip, speed, watch completeness), and whether they left a quiz or exam tab.
 
@@ -86,7 +86,7 @@ Ignore practice pages: **Check Your Understanding**, Packet Tracer, labs. After 
 
 While on a detected assessment, tab visible, window focused, not idle: status **On quiz** / **On exam**. Time still credits (they are on the assigned course).
 
-Quiz/exam **ends** when the current lesson is no longer a quiz: results page, `view=` change to another module, or a full page reload that re-classifies. A `view=` change while still focused is **not** an `assessment_leave`. Opening the Monitor popup is **not** a leave.
+Quiz/exam **ends** when the current lesson is no longer a quiz: results page, `view=` change to another module, or a full page reload that re-classifies. A `view=` change while still focused is **not** an `assessment_leave`. Opening the CertiSafe popup is **not** a leave.
 
 A **leave** is tab hidden, Chrome unfocused, left NetAcad, or a different course `id=` *while still on the quiz/exam lesson*. Each leave is `assessment_leave` plus an in-page toast (“You left this quiz — this was logged for your instructor”). Idle (thinking) is **not** a leave.
 

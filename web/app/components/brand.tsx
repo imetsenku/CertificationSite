@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PRODUCT_NAME } from "@/lib/brand";
 
 export function Brand({ href = "/" }: { href?: string }) {
   return (
@@ -14,7 +15,7 @@ export function Brand({ href = "/" }: { href?: string }) {
           />
         </svg>
       </span>
-      Monitor
+      {PRODUCT_NAME}
     </Link>
   );
 }
