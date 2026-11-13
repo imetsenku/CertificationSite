@@ -13,6 +13,7 @@ Read [DIARY.md](DIARY.md) at session start. After meaningful work, append what w
 | File | What it is | Read when |
 | --- | --- | --- |
 | [AGENTS.md](AGENTS.md) | This index + hard constraints | Always (already loaded) |
+| [README.md](README.md) | Human-facing project intro (GitHub + Encio) | Explaining the repo to a person. Not the product spec |
 | [DIARY.md](DIARY.md) | What we already built and why (learning log) | Session start, recapping, or teaching Encio the project |
 | [WORKFLOW.md](WORKFLOW.md) | Gated build order and tests | Implementing, or deciding what to do next |
 | [PLAN.md](PLAN.md) | Product and architecture source of truth | Changing product behavior, implementing, or answering how a feature should work |
