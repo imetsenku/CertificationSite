@@ -450,3 +450,11 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 **What we did.** `PRODUCTION_WEB_URL` is `https://certification-site-self.vercel.app`. Local `npm run build` bakes that in as the API base (override with `API_BASE_URL` if you need localhost). The extension also retries localhost. Manifest host permissions include the production origin so Chrome will allow the fetch. Version **0.7.18**.
 
 **How to see it.** `cd extension && npm run build`, then **Reload** CertiSafe on `chrome://extensions` (or Load unpacked `extension/build` again). Sign in as a student, join, open NetAcad. The production roster should update. Students can also re-download the zip after this is deployed.
+
+---
+
+## 13 Nov 2026 — Google sign-in hand-off from production
+
+**Idea.** Continue with Google opened the live site, Clerk signed in, then “Almost done” told Encio to reload the extension. Opening the popup again showed Google. The background only accepted tickets from `localhost:3000`, so production `/extension-auth/done` was ignored and Chrome reported the port closed.
+
+**What we did.** `onMessageExternal` now accepts `PRODUCTION_WEB_URL` as well as localhost. Extension **0.7.19**. Reload unpacked `extension/build` before trying Google again. Push to `main` so the roster zip matches.

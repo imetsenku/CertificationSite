@@ -56,7 +56,7 @@ export function HandOffToExtension() {
           const error = runtime.lastError?.message;
           setMessage(
             error
-              ? `Reload ${PRODUCT_NAME} on chrome://extensions, then click Continue with Google again.`
+              ? `Could not reach the ${PRODUCT_NAME} extension from this tab. Reload it on chrome://extensions (must be 0.7.19 or newer), then click Continue with Google again.`
               : `Signed in. Close this tab and open the ${PRODUCT_NAME} popup.`,
           );
         },

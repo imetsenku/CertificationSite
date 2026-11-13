@@ -8,6 +8,7 @@ import {
 import { evaluateHeartbeat, WARNING_TOAST, type HeartbeatStatus } from "../../web/lib/heartbeat";
 import { parseNetacadCourseId } from "../../web/lib/netacad-url";
 import { VIDEO_TOAST } from "../../web/lib/video-metrics";
+import { PRODUCTION_WEB_URL } from "../../web/lib/extension-install";
 import { fetchEnrollments, joinClass, leaveClass, postHeartbeat, rememberBearer } from "./api";
 import { clearBearer, persistClerkCookies } from "./session";
 import { setBadge } from "./badge";
@@ -34,12 +35,22 @@ chrome.idle.setDetectionInterval(IDLE_SECONDS);
 
 const CLERK_TICKET_KEY = "clerkTicket";
 
+function isExtensionAuthPage(url: string | undefined) {
+  if (!url) return false;
+  return (
+    url.startsWith("http://localhost:3000/") ||
+    url.startsWith("http://127.0.0.1:3000/") ||
+    url.startsWith(`${PRODUCTION_WEB_URL}/`)
+  );
+}
+
 chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
   const ticket = message as { type?: string; ticket?: string };
-  const fromApp =
-    sender.url?.startsWith("http://localhost:3000/") ||
-    sender.url?.startsWith("http://127.0.0.1:3000/");
-  if (ticket.type !== "CLERK_TICKET" || !fromApp || typeof ticket.ticket !== "string") {
+  if (
+    ticket.type !== "CLERK_TICKET" ||
+    !isExtensionAuthPage(sender.url) ||
+    typeof ticket.ticket !== "string"
+  ) {
     return;
   }
   void chrome.storage.local.set({ [CLERK_TICKET_KEY]: ticket.ticket }).then(() => {
