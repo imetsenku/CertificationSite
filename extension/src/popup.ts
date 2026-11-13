@@ -85,7 +85,7 @@ async function render() {
     mount.id = "clerk-mount";
     const switchMode = document.createElement("button");
     switchMode.type = "button";
-    switchMode.className = signingUp ? "btn-secondary" : "btn-primary";
+    switchMode.className = "btn-secondary";
     switchMode.textContent = signingUp
       ? "Already have an account? Sign in"
       : "Create a student account";
@@ -100,9 +100,8 @@ async function render() {
           ? "Create a student account with your name. Use an email that is not your professor login."
           : "Sign in as a student. Professors use the website.",
       ),
-      googleButton(),
-      switchMode,
       mount,
+      switchMode,
     );
     const auth = {
       appearance: {
@@ -521,22 +520,6 @@ function emptyState(): StoredState {
 async function requestState(): Promise<StoredState> {
   const state = (await sendRuntimeMessage({ type: "GET_STATE" }, 3000)) as StoredState | undefined;
   return state?.status ? state : emptyState();
-}
-
-function googleButton() {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "btn-primary";
-  button.textContent = "Continue with Google";
-  button.addEventListener("click", () => {
-    chrome.tabs.create({ url: `${API_BASE_URL}/extension-auth` });
-    const note = document.createElement("p");
-    note.className = "muted";
-    note.textContent =
-      `Finish Google in the new tab. This popup will close. Open ${PRODUCT_NAME} again when that tab says you are signed in.`;
-    button.replaceWith(note);
-  });
-  return button;
 }
 
 async function acceptTicket(ticket: string) {

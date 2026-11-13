@@ -470,3 +470,13 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 **What Encio still does in Clerk.** Dashboard → User & authentication → User model → enable First and last name (Required if the toggle exists). Until that is on, SignUp will not show the fields and the popup save can fail.
 
 **How to see it.** Reload unpacked `extension/build`. Open the popup as a student with no name yet, enter first and last, then check the class roster. New signups should get name fields on the Clerk form after the dashboard setting is saved.
+
+---
+
+## 13 Nov 2026 — popup auth layout
+
+**Idea.** Student signup stacked Continue with Google and “Already have an account? Sign in” above Clerk’s Create your account form. Encio asked to drop Google and put the switch under the form.
+
+**What we did.** The popup is email + password only. Clerk form first, then **Already have an account? Sign in** / **Create a student account** (`btn-secondary`). `/extension-auth` is still in the repo but the popup does not open it. Extension **0.7.21**.
+
+**How to see it.** Reload unpacked `extension/build`. Open CertiSafe signed out: name, email, password, then Sign in under that.
