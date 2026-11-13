@@ -1,6 +1,7 @@
 import { createClerkClient } from "@clerk/chrome-extension/client";
 import { PRODUCT_NAME } from "../../web/lib/brand";
 import { clerkAppearance } from "../../web/lib/clerk-appearance";
+import { displayName, hasPersonName } from "../../web/lib/clerk-name";
 import {
   captureClerkClientJwtFromFetch,
   persistClerkCookies,
@@ -96,7 +97,7 @@ async function render() {
       heading(PRODUCT_NAME),
       p(
         signingUp
-          ? "Create a student account. Use an email that is not your professor login."
+          ? "Create a student account with your name. Use an email that is not your professor login."
           : "Sign in as a student. Professors use the website.",
       ),
       googleButton(),
@@ -124,10 +125,12 @@ async function render() {
     return;
   }
 
-  const name =
-    clerk.user.firstName ??
-    clerk.user.primaryEmailAddress?.emailAddress ??
-    "Student";
+  if (!hasPersonName(clerk.user)) {
+    renderNameForm();
+    return;
+  }
+
+  const name = displayName(clerk.user, "Student");
   const state = await requestState();
   if (gen !== renderGen) return;
   const classes = classesForPopup(state);
@@ -153,6 +156,90 @@ async function render() {
   }
 
   renderStatus(name, state, classes);
+}
+
+function clerkErrorMessage(error: unknown) {
+  if (error && typeof error === "object" && "errors" in error) {
+    const first = (error as { errors?: { message?: string }[] }).errors?.[0]?.message;
+    if (first) return first;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return "Could not save your name. Try again.";
+}
+
+async function syncNameToServer() {
+  await persistSessionForBackground();
+  const token = (await clerk.session?.getToken()) ?? "";
+  if (!token) return;
+  await fetch(`${API_BASE_URL}/api/enrollment`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  }).catch(() => undefined);
+}
+
+function renderNameForm() {
+  app.replaceChildren();
+  const first = document.createElement("input");
+  first.id = "first-name";
+  first.name = "firstName";
+  first.type = "text";
+  first.autocomplete = "given-name";
+  first.required = true;
+  first.maxLength = 50;
+
+  const last = document.createElement("input");
+  last.id = "last-name";
+  last.name = "lastName";
+  last.type = "text";
+  last.autocomplete = "family-name";
+  last.required = true;
+  last.maxLength = 50;
+
+  const error = document.createElement("p");
+  error.className = "error";
+  error.hidden = true;
+
+  const submit = document.createElement("button");
+  submit.type = "submit";
+  submit.className = "btn-primary";
+  submit.textContent = "Save name";
+
+  const form = document.createElement("form");
+  form.append(
+    label("First name", first),
+    label("Last name", last),
+    error,
+    submit,
+  );
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    error.hidden = true;
+    submit.disabled = true;
+    void (async () => {
+      try {
+        await clerk.user?.update({
+          firstName: first.value.trim(),
+          lastName: last.value.trim(),
+        });
+        await clerk.user?.reload();
+        await syncNameToServer();
+        void render();
+      } catch (caught) {
+        submit.disabled = false;
+        error.textContent = clerkErrorMessage(caught);
+        error.hidden = false;
+      }
+    })();
+  });
+
+  app.append(
+    heading(PRODUCT_NAME),
+    p("Your instructor sees this name on the class roster."),
+    form,
+    signOutButton(),
+  );
 }
 
 function renderJoin(

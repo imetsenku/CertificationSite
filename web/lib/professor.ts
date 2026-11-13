@@ -3,21 +3,8 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { profiles } from "@/db/schema";
-
-function displayName(
-  user: {
-    fullName?: string | null;
-    firstName?: string | null;
-    lastName?: string | null;
-    primaryEmailAddress?: { emailAddress: string } | null;
-  } | null,
-) {
-  const full = user?.fullName?.trim();
-  if (full) return full;
-  const parts = [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim();
-  if (parts) return parts;
-  return user?.primaryEmailAddress?.emailAddress ?? "Professor";
-}
+import { displayName } from "@/lib/clerk-name";
+import { refreshProfileName } from "@/lib/profile-name";
 
 /** Website signup is a professor. Creates the profile on first visit if needed. */
 export async function ensureProfessor() {
@@ -28,7 +15,7 @@ export async function ensureProfessor() {
   const existing = await db.query.profiles.findFirst({
     where: eq(profiles.clerkUserId, userId),
   });
-  if (existing) return existing;
+  if (existing) return refreshProfileName(existing);
 
   const user = await currentUser();
   const inserted = await db
@@ -36,16 +23,17 @@ export async function ensureProfessor() {
     .values({
       clerkUserId: userId,
       role: "professor",
-      name: displayName(user),
+      name: displayName(user, "Professor"),
     })
     .onConflictDoNothing({ target: profiles.clerkUserId })
     .returning();
 
   if (inserted[0]) return inserted[0];
 
-  return db.query.profiles.findFirst({
+  const raced = await db.query.profiles.findFirst({
     where: eq(profiles.clerkUserId, userId),
   });
+  return raced ? refreshProfileName(raced) : raced;
 }
 
 /** Professor pages. Signed-out users go to sign-in. A student account gets no dashboard. */

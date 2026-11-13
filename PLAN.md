@@ -1,6 +1,6 @@
 # CertiSafe — plan
 
-Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and credited time; **quiz/exam leave watch** auto-detects module quizzes and exams, then warns and logs tab/window leaves; UI name is **CertiSafe**; **student install** is a zip of the unpacked extension plus steps on the class roster. Update this file before changing product behavior.
+Status: **v1 finished** (5 Nov 2026). Phases 0–9 in [WORKFLOW.md](WORKFLOW.md) passed. After v1: popup **Delete** hides a class without unenrolling; integrity recovers from later videos and credited time; **quiz/exam leave watch** auto-detects module quizzes and exams, then warns and logs tab/window leaves; UI name is **CertiSafe**; **student install** is a zip of the unpacked extension plus steps on the class roster; **signup collects first and last name** so the roster shows people, not emails. Update this file before changing product behavior.
 
 ## Purpose
 
@@ -17,7 +17,7 @@ The extension never logs into NetAcad and never copies course files. It only rec
 - Enforcement: in-page warning + dashboard log. Do not block NetAcad
 - Dashboard: video flags, total active time, live status, per-student timeline, integrity bar, quiz/exam leave count
 - URL check: whole **course** (`id=`) for credited time, not an exact lesson URL (`view=`). `view=` is timeline-only **except** quiz/exam recognition.
-- Auth (when built): Clerk. Website signup = professor. Extension signup = student
+- Auth (when built): Clerk. Website signup = professor. Extension signup = student. Both collect first and last name (Clerk User model). Google supplies the Google name when it has one.
 - Database (when built): Neon Postgres + Drizzle
 - Hosting: Vercel Hobby. Production: `https://certification-site-self.vercel.app`. Project root directory is `web`. GitHub auto-deploy needs a GitHub login connection on the Vercel account, then `vercel git connect`.
 
@@ -96,9 +96,9 @@ The server stores learned pages in `course_assessments` (`netacad_course_id` + `
 
 ## Student extension
 
-Students do not get a website. The professor opens the class roster, downloads **CertiSafe.zip**, and sends the zip plus the join code. The zip is `extension/build` (same pinned unpacked ID). Student: unzip → Chrome Developer mode → Load unpacked → that folder → sign in as a student → paste the join code.
+Students do not get a website. The professor opens the class roster, downloads **CertiSafe.zip**, and sends the zip plus the join code. The zip is `extension/build` (same pinned unpacked ID). Student: unzip → Chrome Developer mode → Load unpacked → that folder → sign in as a student (name + email) → paste the join code.
 
-Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning / on quiz / left quiz). Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. **Delete** on a class only hides it from that popup. The professor roster, time, and video flags stay. Typing the same class code shows it again. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
+Popup: sign in, join with a class code, consent (“we only track NetAcad”), live status (tracking / idle / paused / warning / on quiz / left quiz). Email signup asks for first and last name (Clerk). If an older account has no name yet, the popup asks for it before join/status. Joined classes stay on the student account after sign-out; the popup lists them so the student can pick one or join another. **Delete** on a class only hides it from that popup. The professor roster, time, and video flags stay. Typing the same class code shows it again. Google sign-in opens a browser tab (`/extension-auth`) because Chrome cannot finish OAuth inside the popup; that page hands the session back and does not open the professor dashboard.
 
 Background service worker:
 
@@ -124,16 +124,16 @@ Every heartbeat stores parsed `id` (course) and `view` (lesson).
 
 ## Professor website
 
-- Sign in / sign up
+- Sign in / sign up (first and last name, same Clerk User model as students)
 - Class list → create class (name + paste a NetAcad launch URL + recommended learning hours) → show join code
-- Roster: student install zip + Load unpacked steps + this class’s join code; online / idle / on quiz / left quiz / offline, integrity bar, active time today and total, skip count, speed-up count, lowest video watch %, quiz/exam leave count
-- Student detail: integrity breakdown, session timeline (including left quiz/exam), warnings, per-video watch %
+- Roster: student **name** (not email), student install zip + Load unpacked steps + this class’s join code; online / idle / on quiz / left quiz / offline, integrity bar, active time today and total, skip count, speed-up count, lowest video watch %, quiz/exam leave count
+- Student detail: student name, integrity breakdown, session timeline (including left quiz/exam), warnings, per-video watch %
 
 Ingest API (`POST /api/events`): batched heartbeats and video events from the extension. Credit minutes only when host is NetAcad and `id=` matches the class. Other NetAcad pages are stored as `wrong_course` / off-task and do not add minutes.
 
 ## Data model
 
-- `profiles` — Clerk user id, role (`professor` | `student`), name
+- `profiles` — Clerk user id, role (`professor` | `student`), name (Clerk first + last; refreshed when Clerk has a person name)
 - `classes` — name, professor, join code, `netacad_course_id` (launch `id=`), optional pasted URL, `estimated_hours` (NetAcad recommended learning time; required on create)
 - `enrollments` — student ↔ class. `hidden_at` is set when the student deletes the class from the popup; the row stays so the professor can still see and track them. Entering the class code clears `hidden_at`.
 - `sessions` — start/end, accumulated `active_seconds`

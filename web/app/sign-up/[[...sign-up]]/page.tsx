@@ -9,8 +9,8 @@ export default function SignUpPage() {
         <Brand />
         <h1>Create professor account</h1>
         <p className="lead">
-          Website signup is for professors. Students download the Chrome extension from your
-          class roster.
+          Website signup is for professors. Use your first and last name. Students download
+          the Chrome extension from your class roster.
         </p>
         <Suspense fallback={<p className="muted">Loading sign up…</p>}>
           <SignUpWidget />

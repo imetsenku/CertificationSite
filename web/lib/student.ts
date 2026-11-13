@@ -2,23 +2,25 @@ import { eq } from "drizzle-orm";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getDb } from "@/db";
 import { profiles } from "@/db/schema";
-
-function displayName(
-  user: {
-    fullName?: string | null;
-    firstName?: string | null;
-    lastName?: string | null;
-    primaryEmailAddress?: { emailAddress: string } | null;
-  } | null,
-) {
-  const full = user?.fullName?.trim();
-  if (full) return full;
-  const parts = [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim();
-  if (parts) return parts;
-  return user?.primaryEmailAddress?.emailAddress ?? "Student";
-}
+import { displayName } from "@/lib/clerk-name";
+import { refreshProfileName } from "@/lib/profile-name";
 
 export type StudentProfile = typeof profiles.$inferSelect;
+
+function asStudent(
+  profile: StudentProfile,
+):
+  | { ok: true; profile: StudentProfile }
+  | { ok: false; status: 403; error: string } {
+  if (profile.role !== "student") {
+    return {
+      ok: false,
+      status: 403,
+      error: "This account is a professor. Sign up as a student in the extension.",
+    };
+  }
+  return { ok: true, profile };
+}
 
 /**
  * Extension signup is a student. Does not convert an existing professor profile.
@@ -38,14 +40,9 @@ export async function ensureStudent(): Promise<
   });
 
   if (existing) {
-    if (existing.role !== "student") {
-      return {
-        ok: false,
-        status: 403,
-        error: "This account is a professor. Sign up as a student in the extension.",
-      };
-    }
-    return { ok: true, profile: existing };
+    const checked = asStudent(existing);
+    if (!checked.ok) return checked;
+    return { ok: true, profile: await refreshProfileName(checked.profile) };
   }
 
   const user = await currentUser();
@@ -54,20 +51,15 @@ export async function ensureStudent(): Promise<
     .values({
       clerkUserId: userId,
       role: "student",
-      name: displayName(user),
+      name: displayName(user, "Student"),
     })
     .onConflictDoNothing({ target: profiles.clerkUserId })
     .returning();
 
   if (inserted[0]) {
-    if (inserted[0].role !== "student") {
-      return {
-        ok: false,
-        status: 403,
-        error: "This account is a professor. Sign up as a student in the extension.",
-      };
-    }
-    return { ok: true, profile: inserted[0] };
+    const checked = asStudent(inserted[0]);
+    if (!checked.ok) return checked;
+    return { ok: true, profile: checked.profile };
   }
 
   const raced = await db.query.profiles.findFirst({
@@ -76,12 +68,7 @@ export async function ensureStudent(): Promise<
   if (!raced) {
     return { ok: false, status: 401, error: "Could not create a student profile." };
   }
-  if (raced.role !== "student") {
-    return {
-      ok: false,
-      status: 403,
-      error: "This account is a professor. Sign up as a student in the extension.",
-    };
-  }
-  return { ok: true, profile: raced };
+  const checked = asStudent(raced);
+  if (!checked.ok) return checked;
+  return { ok: true, profile: await refreshProfileName(checked.profile) };
 }

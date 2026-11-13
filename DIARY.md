@@ -458,3 +458,15 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 **Idea.** Continue with Google opened the live site, Clerk signed in, then “Almost done” told Encio to reload the extension. Opening the popup again showed Google. The background only accepted tickets from `localhost:3000`, so production `/extension-auth/done` was ignored and Chrome reported the port closed.
 
 **What we did.** `onMessageExternal` now accepts `PRODUCTION_WEB_URL` as well as localhost. Extension **0.7.19**. Reload unpacked `extension/build` before trying Google again. Push to `main` so the roster zip matches.
+
+---
+
+## 13 Nov 2026 — student names on the roster
+
+**Idea.** The class roster showed emails (`gerardarmani13@gmail.com`) because we never asked for a name at signup. Clerk stored no first/last name. `ensureStudent` copied that into `profiles.name` once and never updated it. Initials were the first two letters of the email.
+
+**What we did.** Signup uses Clerk **first and last name** (enable that on User & authentication → User model). `displayName` lives in `web/lib/clerk-name.ts`. Heartbeats and `/api/enrollment` refresh `profiles.name` when Clerk has a person name, so Google names and later edits show on the roster without a migration. Existing students who only have an email see a **Your name** form in the popup before join/status; that writes Clerk then the server. Extension **0.7.20**.
+
+**What Encio still does in Clerk.** Dashboard → User & authentication → User model → enable First and last name (Required if the toggle exists). Until that is on, SignUp will not show the fields and the popup save can fail.
+
+**How to see it.** Reload unpacked `extension/build`. Open the popup as a student with no name yet, enter first and last, then check the class roster. New signups should get name fields on the Clerk form after the dashboard setting is saved.

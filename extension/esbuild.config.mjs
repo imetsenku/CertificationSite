@@ -166,7 +166,7 @@ function writeStatic() {
     manifest_version: 3,
     name: productName,
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
-    version: "0.7.19",
+    version: "0.7.20",
     key: crx.publicKey,
     icons: iconPaths,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
