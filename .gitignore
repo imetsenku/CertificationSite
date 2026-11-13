@@ -10,3 +10,5 @@ extension/build/*.css
 extension/build/*.html
 extension/build/manifest.json
 web/public/extension/*.zip
+.vercel
+.env*

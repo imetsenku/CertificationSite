@@ -394,7 +394,7 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 ## Facts later sessions should not lose
 
 - Product name in the UI: **CertiSafe** (was Monitor). Repo/folder: **CertificationSite**. Vercel project: **certification-site**. GitHub: **imetsenku/CertificationSite** (private). Chrome extension toolbar icon is the existing upside-down V on the lavender square (`extension/icons/`). Students install from the class roster: download `/extension/certisafe.zip` (unzipped folder `certisafe`), Load unpacked, then the join code. Zip is built by `extension/scripts/pack.mjs`; do not change `crx-id.txt`.
-- Vercel user/team: `enciojustincarln-3396` (hobby).
+- Vercel user/team: `enciojustincarln-3396` (hobby). Production host: `https://certification-site-self.vercel.app` (Hobby, $0). Root Directory: `web`. Framework: Next.js. SSO/Vercel Authentication is **off** so students can hit the ingest API and zip without a Vercel login. GitHub is **not** connected yet — Encio must add a GitHub Login Connection, then `vercel git connect`. Until then, deploys are `vercel --prod --yes` from the **repo root** (so `extension/` is uploaded). `pack:extension` uses `npm install --include=dev` because Vercel `NODE_ENV=production` would skip `esbuild`.
 - Website code lives in `web/`. Extension lives in `extension/` (source in `src/`, load unpacked from `build/` after `npm run build`). Unpacked ID: `jjdkeghdadhdjjkgheajdlpnpcpbdjgg`.
 - Track NetAcad only. Credit time on course `id=`. `view=` is timeline-only except quiz/exam recognition. Warn/log, never block the player or quiz. Current-lesson title / `aria-current` / main `h1` only — never scrape questions, sidebar leftovers, or other sites. Quiz ends on results, `view=` change, or reload.
 - Neon resource: **`monitor-db`** (Free). Clerk resource: **`monitor-clerk`** (Hobby). Both connected to `certification-site`.
@@ -428,3 +428,15 @@ When Encio asks for a feature, update [PLAN.md](PLAN.md) first, then build only 
 **What a student does.** Unzip → `chrome://extensions` → Developer mode → Load unpacked → the `certisafe` folder → sign in as a student → paste the class code.
 
 **How to see it.** `cd extension && npm run build`, then open a class roster and download the zip. Reload unpacked from `extension/build` (0.7.17).
+
+---
+
+## 13 Nov 2026 — Vercel Hobby production
+
+**Idea.** Encio asked to deploy, first via Render if free. Render’s $0 web service sleeps after 15 minutes idle and takes about a minute to wake, which would drop student heartbeats. We stayed on the existing Vercel Hobby project (`certification-site`), which is $0 and already has Neon and Clerk.
+
+**What we did.** Set framework **Next.js** and Root Directory **`web`**. First production build failed because `npm install` in `extension/` skipped `esbuild` (devDependency) on Vercel. `pack:extension` now uses `--include=dev`. Second deploy succeeded. Turned **off** Vercel SSO protection so `.vercel.app` is public (Clerk still guards `/classes`). Clerk sign-in loaded on production (monitor-clerk). `/extension/certisafe.zip` is `application/zip` and the packed extension’s API base is the production host, not localhost.
+
+**GitHub.** `vercel git connect` failed: the Vercel account has no GitHub Login Connection. Auto-deploy on push is not on until Encio adds GitHub at vercel.com (account login methods) then we connect `imetsenku/CertificationSite`.
+
+**How to see it.** Open `https://certification-site-self.vercel.app`. Sign in as professor. Students must install the zip **from that site**, not from localhost. Local `extension/build` still talks to localhost.

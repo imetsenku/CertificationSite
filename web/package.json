@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "pack:extension": "npm --prefix ../extension install && npm --prefix ../extension run zip",
+    "pack:extension": "npm --prefix ../extension install --include=dev && npm --prefix ../extension run zip",
     "build": "npm run pack:extension && next build",
     "start": "next start",
     "lint": "eslint",

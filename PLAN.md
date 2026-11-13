@@ -19,7 +19,7 @@ The extension never logs into NetAcad and never copies course files. It only rec
 - URL check: whole **course** (`id=`) for credited time, not an exact lesson URL (`view=`). `view=` is timeline-only **except** quiz/exam recognition.
 - Auth (when built): Clerk. Website signup = professor. Extension signup = student
 - Database (when built): Neon Postgres + Drizzle
-- Hosting (when built): Vercel for the website
+- Hosting: Vercel Hobby. Production: `https://certification-site-self.vercel.app`. Project root directory is `web`. GitHub auto-deploy needs a GitHub login connection on the Vercel account, then `vercel git connect`.
 
 Out of v1: Firefox/Edge stores, Chrome Web Store publish, student website, email invites, school SSO, CSV export, required minimum hours, pinning specific modules, blocking the player, Packet Tracer internals, generic any-URL monitoring.
 
