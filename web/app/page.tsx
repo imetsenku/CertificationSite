@@ -33,7 +33,10 @@ function Landing() {
             Sign in
           </Link>
         </div>
-        <p className="hero-note">Professor website. Students use the Chrome extension.</p>
+        <p className="hero-note">
+          Professor website. Students install the Chrome extension from a class roster — zip,
+          then Load unpacked.
+        </p>
       </main>
     </div>
   );

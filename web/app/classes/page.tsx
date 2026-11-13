@@ -57,6 +57,7 @@ async function ClassesContent() {
                     ? `${row.estimatedHours}h recommended`
                     : "Set recommended hours"}
                 </span>
+                <span>Student zip on the roster</span>
               </div>
             </Link>
           ))}

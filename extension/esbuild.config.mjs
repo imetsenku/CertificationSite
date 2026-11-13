@@ -39,13 +39,43 @@ function clerkFrontendHost(publishableKey) {
   return host.startsWith("http") ? new URL(host).host : host;
 }
 
-const webEnv = parseEnv(readFileSync(join(root, "..", "web", ".env.local"), "utf8"));
-const publishableKey = webEnv.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-if (!publishableKey) {
-  throw new Error("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY missing from web/.env.local");
+function loadPublishableKey() {
+  /** @type {Record<string, string>} */
+  let fromFile = {};
+  try {
+    fromFile = parseEnv(readFileSync(join(root, "..", "web", ".env.local"), "utf8"));
+  } catch {
+    // Vercel injects env; local builds still read web/.env.local
+  }
+  const key = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || fromFile.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  if (!key) {
+    throw new Error("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY missing (web/.env.local or env)");
+  }
+  return key;
 }
 
-const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:3000";
+function resolveApiBaseUrl() {
+  if (process.env.API_BASE_URL) return process.env.API_BASE_URL.replace(/\/$/, "");
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (prod) return `https://${prod.replace(/^https?:\/\//, "")}`;
+  return "http://localhost:3000";
+}
+
+function websitePermissionPatterns(apiBaseUrl) {
+  const patterns = new Set(["http://localhost:3000/*", "http://127.0.0.1:3000/*"]);
+  try {
+    patterns.add(`${new URL(apiBaseUrl).origin}/*`);
+  } catch {
+    // ignore invalid
+  }
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (prod) patterns.add(`https://${prod.replace(/^https?:\/\//, "")}/*`);
+  return [...patterns];
+}
+
+const publishableKey = loadPublishableKey();
+const apiBaseUrl = resolveApiBaseUrl();
+const websitePatterns = websitePermissionPatterns(apiBaseUrl);
 const clerkHost = clerkFrontendHost(publishableKey);
 const crx = loadOrCreateCrxKey();
 const productNameMatch = readFileSync(join(root, "..", "web", "lib", "brand.ts"), "utf8").match(
@@ -124,7 +154,7 @@ function writeStatic() {
     manifest_version: 3,
     name: productName,
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
-    version: "0.7.16",
+    version: "0.7.17",
     key: crx.publicKey,
     icons: iconPaths,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
@@ -133,8 +163,7 @@ function writeStatic() {
       "https://players.brightcove.net/*",
       "https://*.brightcove.com/*",
       "https://*.brightcove.net/*",
-      "http://localhost:3000/*",
-      "http://127.0.0.1:3000/*",
+      ...websitePatterns,
       `https://${clerkHost}/*`,
       `https://${clerkHost}/`,
       "https://*.clerk.accounts.dev/*",
@@ -146,7 +175,7 @@ function writeStatic() {
       default_icon: iconPaths,
     },
     externally_connectable: {
-      matches: ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      matches: websitePatterns,
     },
     background: {
       service_worker: "background.js",
@@ -195,4 +224,5 @@ if (watch) {
 } else {
   await Promise.all(builds.map((options) => esbuild.build(options)));
   console.log("Built extension/build");
+  await import("./scripts/pack.mjs");
 }

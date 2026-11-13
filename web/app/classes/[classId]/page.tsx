@@ -10,6 +10,7 @@ import { EstimatedHoursForm } from "../estimated-hours-form";
 import { IntegrityMeter } from "../integrity-meter";
 import { LiveRefresh } from "../live-refresh";
 import { ProfessorShell, StudentSiteBlock } from "../professor-shell";
+import { StudentInstall } from "../student-install";
 
 export default function RosterPage({
   params,
@@ -58,6 +59,7 @@ async function RosterContent({ params }: { params: Promise<{ classId: string }> 
         </div>
         <EstimatedHoursForm classId={dashboard.classId} hours={dashboard.estimatedHours} />
       </div>
+      <StudentInstall joinCode={dashboard.joinCode} />
       <div className="stats">
         <div className="stat">
           <span>Live now</span>

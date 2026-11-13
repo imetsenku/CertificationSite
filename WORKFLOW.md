@@ -2,7 +2,7 @@
 
 One phase at a time. **Do not start the next phase until the current Test gate passes.** If a gate fails, stop, fix that phase, re-test. Do not scaffold `web/` until Phase 0 passes. Do not write Clerk/Neon app code until Phase 3’s env keys are present.
 
-**v1 complete** (5 Nov 2026). Phases 0–9 passed. After v1, quiz/exam leave watch is in [PLAN.md](PLAN.md). Do not start other new work until Encio asks and PLAN.md is updated.
+**v1 complete** (5 Nov 2026). Phases 0–9 passed. After v1, quiz/exam leave watch and student install zip are in [PLAN.md](PLAN.md). Do not start other new work until Encio asks and PLAN.md is updated.
 
 ## Rules
 

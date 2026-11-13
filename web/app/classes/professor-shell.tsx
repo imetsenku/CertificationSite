@@ -1,4 +1,5 @@
 import { Brand } from "@/app/components/brand";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { ClassesSignOut } from "./sign-out-button";
 
 export function ProfessorShell({
@@ -35,8 +36,8 @@ export function StudentSiteBlock() {
           <div>
             <h1>Professors use this site</h1>
             <p>
-              Student accounts stay in the Chrome extension. Sign in with the professor account
-              to open a class roster.
+              Student accounts stay in the Chrome extension. Ask your professor for the{" "}
+              {PRODUCT_NAME} zip and join code, or sign in here with a professor account.
             </p>
           </div>
         </div>

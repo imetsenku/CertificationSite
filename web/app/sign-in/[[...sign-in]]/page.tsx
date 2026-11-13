@@ -9,7 +9,7 @@ export default function SignInPage() {
         <Brand />
         <h1>Sign in</h1>
         <p className="lead">
-          Professor accounts only. Students sign in from the extension.
+          Professor accounts only. Students sign in from the Chrome extension.
         </p>
         <Suspense fallback={<p className="muted">Loading sign in…</p>}>
           <SignInWidget />

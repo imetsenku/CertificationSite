@@ -341,6 +341,36 @@ label {
   font-size: 13px;
 }
 
+.install-card {
+  margin-bottom: 20px;
+}
+
+.install-steps {
+  margin: 0 0 16px;
+  padding-left: 1.25rem;
+  list-style: decimal;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.install-steps li + li {
+  margin-top: 8px;
+}
+
+.install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.install-code {
+  margin: 0;
+  color: var(--ink-subtle);
+  font-size: 13px;
+}
+
 .form-error {
   margin: 0 0 12px;
   color: #eb5757;

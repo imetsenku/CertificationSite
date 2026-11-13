@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "pack:extension": "npm --prefix ../extension install && npm --prefix ../extension run zip",
+    "build": "npm run pack:extension && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test lib/netacad-url.test.ts lib/heartbeat.test.ts lib/video-metrics.test.ts lib/enrollment.test.ts lib/integrity.test.ts lib/dashboard.test.ts lib/assessment.test.ts ../extension/src/video-tracker.test.ts",

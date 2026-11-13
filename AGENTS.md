@@ -4,7 +4,7 @@ Always-on index. Do **not** read other markdown unless the table says you need i
 
 ## Status
 
-**v1 finished** (5 Nov 2026). Phases 0–9 passed. After v1: popup **Delete** hides without unenrolling; integrity recovers from later videos and credited time; quiz/exam leave watch auto-detects the **current** lesson and logs tab leaves (ends after results, module change, or reload). When he asks for a new feature, update [PLAN.md](PLAN.md) first, then build only that feature.
+**v1 finished** (5 Nov 2026). Phases 0–9 passed. After v1: popup **Delete** hides without unenrolling; integrity recovers from later videos and credited time; quiz/exam leave watch; CertiSafe name; student install zip on the class roster. When he asks for a new feature, update [PLAN.md](PLAN.md) first, then build only that feature.
 
 Read [DIARY.md](DIARY.md) at session start. After meaningful work, append what we did and why so Encio can learn from it later.
 
