@@ -8,12 +8,18 @@ import {
 } from "./session";
 import type { AssessmentKind } from "../../web/lib/assessment";
 import { PRODUCT_NAME } from "../../web/lib/brand";
+import { PRODUCTION_WEB_URL } from "../../web/lib/extension-install";
 import type { Enrollment, VideoSignalMessage } from "./types";
 
 const API_BASE_URL = process.env.API_BASE_URL.replace(/\/$/, "");
 const API_BASES = [
   ...new Set(
-    [API_BASE_URL, "http://127.0.0.1:3000", "http://localhost:3000"].filter(Boolean),
+    [
+      API_BASE_URL,
+      PRODUCTION_WEB_URL,
+      "http://127.0.0.1:3000",
+      "http://localhost:3000",
+    ].filter(Boolean),
   ),
 ];
 
@@ -98,7 +104,7 @@ async function apiFetch(path: string, init: RequestInit = {}, tokenOverride?: st
   }
 
   throw new Error(
-    `Could not reach ${PRODUCT_NAME}. Keep the website running, then click the NetAcad lesson tab.`,
+    `Could not reach ${PRODUCT_NAME}. Check you are online, then click the NetAcad lesson tab.`,
   );
 }
 

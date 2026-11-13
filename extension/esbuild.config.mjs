@@ -54,17 +54,29 @@ function loadPublishableKey() {
   return key;
 }
 
+function productionWebUrl() {
+  const fromFile = readFileSync(join(root, "..", "web", "lib", "extension-install.ts"), "utf8").match(
+    /PRODUCTION_WEB_URL = "([^"]+)"/,
+  );
+  return fromFile?.[1] ?? "https://certification-site-self.vercel.app";
+}
+
 function resolveApiBaseUrl() {
   if (process.env.API_BASE_URL) return process.env.API_BASE_URL.replace(/\/$/, "");
   const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   if (prod) return `https://${prod.replace(/^https?:\/\//, "")}`;
-  return "http://localhost:3000";
+  return productionWebUrl();
 }
 
 function websitePermissionPatterns(apiBaseUrl) {
   const patterns = new Set(["http://localhost:3000/*", "http://127.0.0.1:3000/*"]);
   try {
     patterns.add(`${new URL(apiBaseUrl).origin}/*`);
+  } catch {
+    // ignore invalid
+  }
+  try {
+    patterns.add(`${new URL(productionWebUrl()).origin}/*`);
   } catch {
     // ignore invalid
   }
@@ -154,7 +166,7 @@ function writeStatic() {
     manifest_version: 3,
     name: productName,
     description: "Tracks how you use Cisco NetAcad for your class. Time is credited only on the assigned course.",
-    version: "0.7.17",
+    version: "0.7.18",
     key: crx.publicKey,
     icons: iconPaths,
     permissions: ["storage", "idle", "alarms", "cookies", "windows"],
